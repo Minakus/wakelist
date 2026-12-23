@@ -1,0 +1,99 @@
+// Author: Minakus
+// Reads a ZIP without unpacking it: the file list first, then only the entries a rule asks for.
+(function (W) {
+  const MB = 1024 * 1024;
+  W.zipLimits = { entries: 100000, directoryBytes: 64 * MB, inflatedBytes: 300 * MB };
+  const ENCRYPTED = 'This ZIP is password protected, so its files could not be read. Unpack it yourself, then choose the folder. Do not open that folder in an editor yet.';
+  const BROKEN = 'This ZIP is damaged or cut short. Try downloading it again.';
+
+  const bytesOf = async (blob, from, to) => new DataView(await blob.slice(from, to).arrayBuffer());
+  const nameOf = (bytes) => {
+    try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { return new TextDecoder('latin1').decode(bytes); }
+  };
+
+  W.openZip = async function openZip(blob) {
+    const tailStart = Math.max(0, blob.size - 65557);
+    const tail = await bytesOf(blob, tailStart, blob.size);
+    let end = tail.byteLength - 22;
+    while (end >= 0 && tail.getUint32(end, true) !== 0x06054b50) end--;
+    if (end < 0) throw new Error(blob.size ? 'This file is not a ZIP, or it is damaged or cut short.' : 'This file is empty.');
+
+    const count = tail.getUint16(end + 10, true);
+    const size = tail.getUint32(end + 12, true);
+    const offset = tail.getUint32(end + 16, true);
+    if (count === 0xFFFF || size === 0xFFFFFFFF || offset === 0xFFFFFFFF) throw new Error('This is a very large ZIP (the ZIP64 kind), which this tool cannot read. Unpack it, then choose the folder.');
+    if (count > W.zipLimits.entries || size > W.zipLimits.directoryBytes) throw new Error(`This ZIP lists more than ${W.zipLimits.entries} files. Unpack it, then choose the folder.`);
+    const shift = tailStart + end - size - offset; // Extra bytes in front, as in a self-extracting ZIP.
+    if (shift < 0) throw new Error(BROKEN);
+
+    const list = await bytesOf(blob, offset + shift, offset + shift + size);
+    const files = [];
+    const budget = { left: W.zipLimits.inflatedBytes };
+    for (let at = 0, i = 0; i < count; i++) {
+      if (at + 46 > list.byteLength || list.getUint32(at, true) !== 0x02014b50) throw new Error(BROKEN);
+      const nameLength = list.getUint16(at + 28, true);
+      const entry = {
+        flags: list.getUint16(at + 8, true), method: list.getUint16(at + 10, true),
+        packed: list.getUint32(at + 20, true), size: list.getUint32(at + 24, true),
+        header: list.getUint32(at + 42, true) + shift,
+        rawName: nameOf(new Uint8Array(list.buffer, at + 46, nameLength)),
+      };
+      at += 46 + nameLength + list.getUint16(at + 30, true) + list.getUint16(at + 32, true);
+      const path = entry.rawName.replaceAll('\\', '/').replace(/^(\.?\/)+/, '');
+      if (path && !path.endsWith('/') && !path.startsWith('__MACOSX/')) files.push({ path, size: entry.size, locked: Boolean(entry.flags & 1), read: () => readEntry(blob, entry, budget) });
+    }
+    if (files.length && files.every((f) => f.locked)) throw new Error(ENCRYPTED);
+
+    const notes = [];
+    const locked = files.filter((f) => f.locked).length;
+    if (locked) notes.push(`${locked} password protected file(s) in the ZIP.`);
+    const seen = new Set();
+    const twice = files.find(({ path }) => seen.size === seen.add(path.toLowerCase()).size);
+    if (twice) notes.push(`Which copy of ${twice.path} you will get. The ZIP holds that name more than once, and unpacking programs differ. Every copy was read here.`);
+    return { files: W.dropTopFolder(files), notes };
+  };
+
+  async function readEntry(blob, entry, budget) {
+    if (entry.flags & 1) throw new Error('it is password protected');
+    if (entry.method !== 0 && entry.method !== 8) throw new Error(`it is packed in a way this tool cannot read (method ${entry.method})`);
+    const head = await bytesOf(blob, entry.header, entry.header + 30);
+    if (head.byteLength < 30 || head.getUint32(0, true) !== 0x04034b50) throw new Error('it is damaged inside the ZIP');
+    const nameEnd = entry.header + 30 + head.getUint16(26, true);
+    const localName = nameOf(new Uint8Array((await bytesOf(blob, entry.header + 30, nameEnd)).buffer));
+    if (localName !== entry.rawName) throw new Error(`the ZIP gives it a second name, "${W.visible(localName)}"`);
+    const start = nameEnd + head.getUint16(28, true);
+    const packed = blob.slice(start, start + entry.packed);
+    const stream = entry.method === 8 ? packed.stream().pipeThrough(new DecompressionStream('deflate-raw')) : packed.stream();
+
+    // Stop at the promised size, so a small file cannot unpack into gigabytes.
+    const out = new Uint8Array(reserve(entry.size, budget));
+    let used = 0;
+    const reader = stream.getReader();
+    for (;;) {
+      let step;
+      try { step = await reader.read(); } catch { throw new Error('it is damaged inside the ZIP'); }
+      if (step.done) break;
+      if (used + step.value.length > out.length) {
+        reader.cancel().catch(() => {});
+        throw new Error('it unpacks to more than the ZIP says it should');
+      }
+      out.set(step.value, used);
+      used += step.value.length;
+    }
+    if (used !== out.length) throw new Error('it is damaged inside the ZIP');
+    return out;
+  }
+
+  function reserve(size, budget) {
+    if (size > budget.left) throw new Error('the ZIP unpacks to more than this tool will read');
+    budget.left -= size;
+    return size;
+  }
+
+  // Most ZIPs hold one folder with everything in it. A folder like .vscode is content, not a wrapper.
+  W.dropTopFolder = (files) => {
+    const top = files[0]?.path.split('/')[0];
+    const wrapped = top && !top.startsWith('.') && files.every(({ path }) => path.startsWith(`${top}/`));
+    return wrapped ? files.map((file) => ({ ...file, path: file.path.slice(top.length + 1) })) : files;
+  };
+})(globalThis.Wakelist ??= {});

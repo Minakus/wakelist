@@ -1,0 +1,12 @@
+{
+  "name": "wakelist",
+  "version": "0.1.0",
+  "description": "See what runs when you open this repo: a page and a small command that list what starts by itself on open, install and commit.",
+  "author": "Minakus",
+  "license": "MIT",
+  "private": true,
+  "type": "commonjs",
+  "bin": { "wakelist": "cli.js" },
+  "engines": { "node": ">=22.2" },
+  "scripts": { "test": "node --test tests/*.test.js" }
+}
