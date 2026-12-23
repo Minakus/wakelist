@@ -21,12 +21,12 @@
     const mine = turn;
     $('status').textContent = wait;
     try {
-      const { name, files, notes } = await loading;
+      const { name, files, ...rest } = await loading;
       const onProgress = async (done, all) => {
         if (mine === turn) $('status').textContent = `Reading ${done} of ${all} text files`;
         await new Promise((resolve) => setTimeout(resolve));
       };
-      const report = await W.scan(files, { notes, onProgress });
+      const report = await W.scan(files, { ...rest, onProgress });
       if (mine !== turn) return;
       current = { name, report };
       $('project').textContent = W.visible(name);

@@ -38,21 +38,23 @@
     if (report.notFound.length) lines.push('', '## Looked for, not found', '', ...report.notFound.map((r) => `- ${r.title}`));
     return `${lines.join('\n')}\n`;
   };
-  const markText = (text) => W.visible(text).replace(/[\\*_[\]<>!|]/g, '\\$&').replace(/\n/g, ' ');
+  const markText = (text) => W.visible(text).replace(/[\\*_[\]<>!|]/g, '\\$&').replace(/:\/\/|www\./gi, (part) => [...part].map((c) => (/\w/.test(c) ? c : `\\${c}`)).join('')).replace(/\n/g, ' ');
 
   W.toText = (name, report) => {
     const indent = (text) => W.visible(text).split('\n').map((l) => `      ${l}`).join('\n');
-    const lines = [W.visible(name), W.summary(report)];
+    // One field, one line: a name with a line break in it must not be able to fake a section.
+    const flat = (text) => W.visible(text).replace(/\n/g, '⟨U+000A⟩');
+    const lines = [flat(name), W.summary(report)];
     for (const [lane, { title }] of [...Object.entries(W.LANES), ['text', { title: 'Hidden text' }]]) {
       const found = report.findings.filter((f) => f.lane === lane);
       if (found.length) lines.push('', title.toUpperCase());
       for (const f of found) {
-        lines.push('', `  ${f.title}`, indent(f.command), `    where  ${W.visible(f.path)}:${f.line}`, `    when   ${W.visible(f.when)}`);
-        if (f.note) lines.push(`    note   ${W.visible(f.note)}`);
+        lines.push('', `  ${f.title}`, indent(f.command), `    where  ${flat(f.path)}:${f.line}`, `    when   ${flat(f.when)}`);
+        if (f.note) lines.push(`    note   ${flat(f.note)}`);
         lines.push(`    before ${f.gate}`, `    why    ${f.why}`, `    docs   ${f.doc}`);
       }
     }
-    lines.push('', 'COULD NOT CHECK', ...report.unchecked.map((u) => `  - ${W.visible(u)}`));
+    lines.push('', 'COULD NOT CHECK', ...report.unchecked.map((u) => `  - ${flat(u)}`));
     if (report.notFound.length) lines.push('', 'LOOKED FOR, NOT FOUND', `  ${report.notFound.map((r) => r.title).join('; ')}`);
     return `${lines.join('\n')}\n\n${W.CAVEAT}`;
   };

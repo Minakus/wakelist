@@ -21,6 +21,7 @@
       el('h3', '', f.title, f.agent ? el('span', 'agent', 'AI agent') : ''),
       prose('p', '', W.visible(f.when)),
       command,
+      command.textContent.split('\n').length > 10 || command.textContent.length > 350 ? el('p', 'quiet', 'This is a long one. Scroll inside the box to see all of it.') : '',
       el('p', 'where', `${W.visible(f.path)}, line ${f.line}`),
       f.note ? el('p', 'note', W.visible(f.note)) : '',
       prose('p', '', f.why),

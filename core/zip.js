@@ -29,19 +29,25 @@
     const list = await bytesOf(blob, offset + shift, offset + shift + size);
     const files = [];
     const budget = { left: W.zipLimits.inflatedBytes };
-    for (let at = 0, i = 0; i < count; i++) {
+    const links = [];
+    let at = 0;
+    for (let i = 0; i < count; i++) {
       if (at + 46 > list.byteLength || list.getUint32(at, true) !== 0x02014b50) throw new Error(BROKEN);
       const nameLength = list.getUint16(at + 28, true);
       const entry = {
         flags: list.getUint16(at + 8, true), method: list.getUint16(at + 10, true),
         packed: list.getUint32(at + 20, true), size: list.getUint32(at + 24, true),
         header: list.getUint32(at + 42, true) + shift, nameLength,
+        isLink: list.getUint8(at + 5) === 3 && (list.getUint16(at + 40, true) & 0xF000) === 0xA000,
         rawName: nameOf(new Uint8Array(list.buffer, at + 46, nameLength)),
       };
       at += 46 + nameLength + list.getUint16(at + 30, true) + list.getUint16(at + 32, true);
       const path = entry.rawName.replaceAll('\\', '/').replace(/^(\.?\/)+/, '');
-      if (path && !path.endsWith('/') && !path.startsWith('__MACOSX/')) files.push({ path, size: entry.size, locked: Boolean(entry.flags & 1), read: () => readEntry(blob, entry, budget) });
+      if (entry.isLink) links.push({ path });
+      else if (path && !path.endsWith('/') && !path.startsWith('__MACOSX/')) files.push({ path, size: entry.size, locked: Boolean(entry.flags & 1), read: () => readEntry(blob, entry, budget) });
     }
+    // The list goes on after the promised number of files, so some would be missed.
+    if (at !== list.byteLength) throw new Error(BROKEN);
     if (files.length && files.every((f) => f.locked)) throw new Error(ENCRYPTED);
 
     const notes = [];
@@ -50,7 +56,9 @@
     const seen = new Set();
     const twice = files.find(({ path }) => seen.size === seen.add(path.toLowerCase()).size);
     if (twice) notes.push(`Which copy of ${twice.path} you will get. The ZIP holds that name more than once, and unpacking programs differ. Every copy was read here.`);
-    return { files: W.dropTopFolder(files), notes };
+    const all = W.dropTopFolder([...files, ...links]);
+    if (links.length) notes.push(`${links.length} link(s) to other files or folders. They were not followed.`);
+    return { files: all.filter((f) => f.read), links: all.filter((f) => !f.read).map((f) => f.path), notes };
   };
 
   async function readEntry(blob, entry, budget) {

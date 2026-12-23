@@ -23,7 +23,7 @@ Wakelist.rules = (Wakelist.rules ?? []).concat([
   {
     "id": "git-hooks", "lane": "commit", "tool": "Git",
     "title": "Git hook",
-    "files": [".git/hooks/*"], "read": "script", "events": "git",
+    "files": [".git/hooks/*"], "read": "script", "events": "git", "when": "When git reaches the matching step",
     "gate": "None. On macOS and Linux the file must be marked as executable, which this tool cannot see.",
     "why": "A normal clone never brings hooks along, so this one came with a copied folder or a ZIP.",
     "doc": "https://git-scm.com/docs/githooks", "checked": "2026-12-23"
@@ -31,7 +31,7 @@ Wakelist.rules = (Wakelist.rules ?? []).concat([
   {
     "id": "git-hooks-path", "lane": "commit", "tool": "Git",
     "title": "Git hook from another folder",
-    "files": [".git/config"], "read": "git-hooks-path", "at": ["core.hookspath"], "events": "git",
+    "files": [".git/config"], "read": "git-hooks-path", "at": ["core.hookspath"], "events": "git", "when": "When git reaches the matching step",
     "gate": "None. On macOS and Linux the file must be marked as executable, which this tool cannot see.",
     "why": "The git settings that came with this folder tell git to take its hooks from somewhere other than .git/hooks.",
     "doc": "https://git-scm.com/docs/git-config#Documentation/git-config.txt-corehooksPath", "checked": "2026-12-23"
@@ -48,7 +48,7 @@ Wakelist.rules = (Wakelist.rules ?? []).concat([
   {
     "id": "husky", "lane": "commit", "tool": "Husky",
     "title": "Husky git hook",
-    "files": [".husky/*"], "read": "script", "events": "git",
+    "files": [".husky/*"], "read": "script", "events": "git", "when": "When git reaches the matching step",
     "gate": "Only active after an install has run `husky`, usually from the `prepare` script in package.json.",
     "why": "Husky connects these files to git for you. Projects use it to check code before a commit.",
     "doc": "https://typicode.github.io/husky/get-started.html", "checked": "2026-12-23"
@@ -58,9 +58,11 @@ Wakelist.rules = (Wakelist.rules ?? []).concat([
     "title": "pre-commit hook list",
     "files": [".pre-commit-config.yaml"], "read": "lines",
     "lines": [
-      { "match": "^\\s*-?\\s*repo:\\s*[\"']?(?!local\\b|meta\\b)([^\\s\"'#]+)", "say": "download and run hooks from {1}" },
-      { "match": "^\\s*-?\\s*entry:\\s*(.+)$", "say": "{1}" }
+      { "match": "^\\s*(?:-\\s*)?repo:\\s*[\"']?(?:local|meta)\\b" },
+      { "match": "^\\s*(?:-\\s*)?repo:\\s*[\"']?([^\\s\"'#{}]+)", "say": "download and run hooks from {1}" },
+      { "match": "^\\s*(?:-\\s*)?entry:\\s*(\\S.*)$", "say": "{1}" }
     ],
+    "suspect": "\\b(?:entry|repo)[\"']?\\s*:",
     "when": "When you commit",
     "gate": "Only active after you run `pre-commit install`.",
     "why": "Each entry is a program. Those from another repository are downloaded the first time.",

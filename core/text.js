@@ -20,7 +20,9 @@
   };
 
   const lineAt = (text, index) => text.slice(0, index).split('\n').length;
-  const FLAG = /\u{1F3F4}[\u{E0030}-\u{E0039}\u{E0061}-\u{E007A}]{3,6}\u{E007F}/gu;
+  // The only three flags made this way: England, Scotland and Wales. Anything else could be a message in pieces.
+  const tagged = (word) => [...word].map((c) => String.fromCodePoint(0xE0000 + c.charCodeAt(0))).join('');
+  const FLAG = new RegExp(`\u{1F3F4}(${['gbeng', 'gbsct', 'gbwls'].map(tagged).join('|')})\u{E007F}`, 'gu');
   const AGENT_FILE = /(^|\/)(claude(\.local)?\.md|agents\.md|gemini\.md|\.cursorrules|copilot-instructions\.md|skill\.md|[^/]+\.mdc)$/i;
 
   const FINDERS = {

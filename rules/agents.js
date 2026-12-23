@@ -16,7 +16,7 @@
     "id": "claude-helpers", "lane": "open", "tool": "Claude Code", "agent": true,
     "title": "Claude Code helper command",
     "files": [".claude/settings.json", ".claude/settings.local.json"],
-    "read": "json", "at": ["apiKeyHelper|awsAuthRefresh|statusLine"],
+    "read": "json", "at": ["apiKeyHelper|awsAuthRefresh|awsCredentialExport|gcpAuthRefresh|otelHeadersHelper|statusLine|fileSuggestion"],
     "when": "While a Claude Code session is open here ({0})",
     "gate": "An interactive session asks whether you trust the folder first.",
     "why": "It looks like a setting, but its value is a command line that the tool runs.",
@@ -82,7 +82,8 @@
   {
     "id": "copilot-hooks", "lane": "open", "tool": "GitHub Copilot", "agent": true,
     "title": "Copilot hook",
-    "files": [".github/hooks/*.json"], "read": "json", "at": ["hooks.*.*"], "fields": ["command", "bash", "powershell", "exec"],
+    "files": [".github/hooks/*.json", ".github/copilot/settings.json", ".github/copilot/settings.local.json"],
+    "read": "json", "at": ["hooks.*.*", "hooks.*.*.hooks.*"], "fields": ["command", "windows", "osx", "linux", "bash", "powershell", "exec"],
     "events": { "sessionStart": "As soon as a Copilot agent session starts here" },
     "when": "While a Copilot agent works here (event: {0})",
     "gate": "In VS Code, repository hooks need a folder you have marked as trusted.",

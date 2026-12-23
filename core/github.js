@@ -29,14 +29,14 @@
     let left = MAX_FILES;
     // Files near the top matter most, so they get the limited number of requests first.
     const blobs = tree.filter((item) => item.type === 'blob').sort((a, b) => a.path.split('/').length - b.path.split('/').length);
-    const files = blobs.map(({ path, size, mode }) => {
+    const links = blobs.filter((item) => item.mode === '120000').map((item) => item.path);
+    const files = blobs.filter((item) => item.mode !== '120000').map(({ path, size }) => {
       const wanted = W.matchRules(path).length > 0 || W.isAgentFile(path);
       const allowed = wanted && left-- > 0;
       return {
         path, size, namesOnly: !allowed,
         read: async () => {
           if (!allowed) throw new Error(`at most ${MAX_FILES} files are requested from GitHub`);
-          if (mode === '120000') throw new Error('it is a link to another file');
           return new Uint8Array(await (await ask(`${RAW}${owner}/${repo}/${encoded(branch)}/${encoded(path)}`)).arrayBuffer());
         },
       };
@@ -53,6 +53,7 @@
     if (truncated) notes.push('Part of the file list. The repository is so large that GitHub cut the list short.');
     const modules = tree.filter((item) => item.type === 'commit').length;
     if (modules) notes.push(`${modules} submodule(s), which are separate repositories.`);
-    return { name: `${owner}/${repo}`, files, notes };
+    if (links.length) notes.push(`${links.length} link(s) to other files or folders. They were not followed.`);
+    return { name: `${owner}/${repo}`, files, links, partial: truncated, notes };
   };
 })(globalThis.Wakelist ??= {});

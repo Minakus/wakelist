@@ -13,7 +13,7 @@ Exit code: 0 nothing found, 1 something found, 2 could not run.`;
 function openFolder(folder) {
   const files = [];
   const notes = [];
-  let links = 0;
+  const links = [];
   let skipped = 0;
   const walk = (dir) => {
     let items;
@@ -23,7 +23,7 @@ function openFolder(folder) {
     }
     for (const item of items) {
       const name = dir + item.name;
-      if (item.isSymbolicLink()) links++;
+      if (item.isSymbolicLink()) links.push(name);
       else if (item.isDirectory()) {
         if (!Wakelist.skipFolder(name)) walk(`${name}/`);
         else if (item.name === 'node_modules') skipped++;
@@ -36,9 +36,9 @@ function openFolder(folder) {
     }
   };
   walk('');
-  if (links) notes.push(`${links} link(s) to other files or folders. They were not followed.`);
+  if (links.length) notes.push(`${links.length} link(s) to other files or folders. They were not followed.`);
   if (skipped) notes.push('Files in node_modules, which holds downloaded packages.');
-  return { files, notes };
+  return { files, links, notes };
 }
 
 async function main(args) {
@@ -49,8 +49,8 @@ async function main(args) {
   }
   if (!fs.existsSync(target)) throw new Error(`Nothing at ${target}`);
   const isFolder = fs.statSync(target).isDirectory();
-  const { files, notes } = isFolder ? openFolder(target) : await Wakelist.openZip(await fs.openAsBlob(target));
-  const report = await Wakelist.scan(files, { notes });
+  const { files, ...rest } = isFolder ? openFolder(target) : await Wakelist.openZip(await fs.openAsBlob(target));
+  const report = await Wakelist.scan(files, rest);
   const name = path.basename(path.resolve(target));
   console.log(args.includes('--json') ? JSON.stringify({ name, ...report }, null, 2) : Wakelist.toText(name, report));
   return report.findings.length ? 1 : 0;
