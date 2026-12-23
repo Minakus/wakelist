@@ -19,6 +19,9 @@
     return shown.length > MAX_SHOWN ? `${shown.slice(0, MAX_SHOWN)}\n⟨${shown.length - MAX_SHOWN} more characters in the file⟩` : shown;
   };
 
+  // One field, one line: a name with a line break in it must not be able to fake or hide a line.
+  W.flat = (text) => W.visible(text).replace(/\n/g, '⟨U+000A⟩');
+
   const lineAt = (text, index) => text.slice(0, index).split('\n').length;
   // The only three flags made this way: England, Scotland and Wales. Anything else could be a message in pieces.
   const tagged = (word) => [...word].map((c) => String.fromCodePoint(0xE0000 + c.charCodeAt(0))).join('');

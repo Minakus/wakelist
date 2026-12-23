@@ -17,7 +17,7 @@
   }), [{ node, keys: [] }]);
 
   const SYSTEMS = { windows: 'On Windows.', osx: 'On macOS.', linux: 'On Linux.' };
-  const FIELD_NOTES = { ...SYSTEMS, bash: 'On macOS and Linux.', powershell: 'On Windows.' };
+  const FIELD_NOTES = { ...SYSTEMS, bash: 'On macOS and Linux.', powershell: 'On Windows.', commandWindows: 'On Windows.', command_windows: 'On Windows.' };
 
   const commands = (node, rule) => {
     if (isText(node)) return node.value.trim() ? [{ command: node.value, line: node.line }] : [];
@@ -29,7 +29,7 @@
     const fields = (rule.fields ?? ['command']).filter((name) => isText(kid(node, name)));
     if (fields.length) {
       return fields.map((name) => ({
-        command: [kid(node, name).value, ...words(kid(node, 'args'))].join(' '),
+        command: [kid(node, name).value, ...(/^(command|exec)$/.test(name) ? words(kid(node, 'args')) : [])].join(' '),
         line: kid(node, name).line,
         note: FIELD_NOTES[name] ?? '',
       }));
@@ -70,15 +70,14 @@
 
   W.nodes = { isText, kid, words, pick, SYSTEMS };
   W.readers = {
-    json: (text, rule) => {
-      const root = W.parseJsonc(text);
-      return rule.at.flatMap((path) => pick(root, path)).flatMap(({ node, keys }) => commands(node, rule).map((c) => ({ ...c, keys })));
+    // JSON, or TOML when the rule or the file name says so.
+    json: (text, rule, { path, problem }) => {
+      const root = rule.format === 'toml' || /\.toml$/i.test(path) ? W.parseToml(text) : W.parseJsonc(text);
+      for (const key of rule.more ?? []) if (kid(root, key)) problem(`it loads more settings from another file ("${key}"), which was not followed`);
+      return rule.at.flatMap((at) => pick(root, at)).flatMap(({ node, keys }) => commands(node, rule).map((c) => ({ ...c, keys })))
+        .filter((c) => !(rule.ignore && new RegExp(rule.ignore).test(c.command)));
     },
     script,
     lines,
-    'node-gyp': async (text, rule, { root, file, open }) => {
-      const scripts = kid(W.parseJsonc(await open(file(`${root}package.json`))), 'scripts');
-      return kid(scripts, 'install') || kid(scripts, 'preinstall') ? [] : [{ command: 'node-gyp rebuild', line: 1 }];
-    },
   };
 })(globalThis.Wakelist ??= {});

@@ -5,7 +5,7 @@
 
   W.summary = ({ findings }) => {
     const count = (lane) => findings.filter((f) => f.lane === lane).length;
-    const parts = [['open', 'when you open it'], ['install', 'when you install or build'], ['commit', 'when you commit']]
+    const parts = [['open', 'when you open it'], ['install', 'when you install or build'], ['commit', 'when you commit or use git']]
       .filter(([lane]) => count(lane)).map(([lane, words]) => `${count(lane)} ${words}`);
     const total = findings.length - count('text');
     const hidden = count('text') ? ` Hidden text found in ${count('text')} place${count('text') > 1 ? 's' : ''}.` : '';
@@ -20,7 +20,7 @@
     return `${ticks}\n${text}\n${ticks}`;
   };
   // Names come from the scanned project, so they must not be able to form links or images in the report.
-  const code = (text) => `\`${W.visible(text).replace(/[`\n]/g, '\'')}\``;
+  const code = (text) => `\`${W.flat(text).replace(/`/g, '\'')}\``;
 
   W.toMarkdown = (name, report) => {
     const lines = [`# What starts by itself in ${code(name)}`, '', W.summary(report), '', `_${W.CAVEAT}_`];
@@ -38,23 +38,21 @@
     if (report.notFound.length) lines.push('', '## Looked for, not found', '', ...report.notFound.map((r) => `- ${r.title}`));
     return `${lines.join('\n')}\n`;
   };
-  const markText = (text) => W.visible(text).replace(/[\\*_[\]<>!|]/g, '\\$&').replace(/:\/\/|www\./gi, (part) => [...part].map((c) => (/\w/.test(c) ? c : `\\${c}`)).join('')).replace(/\n/g, ' ');
+  const markText = (text) => W.flat(text).replace(/[\\*_[\]<>!|]/g, '\\$&').replace(/:\/\/|www\./gi, (part) => [...part].map((c) => (/\w/.test(c) ? c : `\\${c}`)).join(''));
 
   W.toText = (name, report) => {
     const indent = (text) => W.visible(text).split('\n').map((l) => `      ${l}`).join('\n');
-    // One field, one line: a name with a line break in it must not be able to fake a section.
-    const flat = (text) => W.visible(text).replace(/\n/g, '⟨U+000A⟩');
-    const lines = [flat(name), W.summary(report)];
+    const lines = [W.flat(name), W.summary(report)];
     for (const [lane, { title }] of [...Object.entries(W.LANES), ['text', { title: 'Hidden text' }]]) {
       const found = report.findings.filter((f) => f.lane === lane);
       if (found.length) lines.push('', title.toUpperCase());
       for (const f of found) {
-        lines.push('', `  ${f.title}`, indent(f.command), `    where  ${flat(f.path)}:${f.line}`, `    when   ${flat(f.when)}`);
-        if (f.note) lines.push(`    note   ${flat(f.note)}`);
+        lines.push('', `  ${f.title}`, indent(f.command), `    where  ${W.flat(f.path)}:${f.line}`, `    when   ${W.flat(f.when)}`);
+        if (f.note) lines.push(`    note   ${W.flat(f.note)}`);
         lines.push(`    before ${f.gate}`, `    why    ${f.why}`, `    docs   ${f.doc}`);
       }
     }
-    lines.push('', 'COULD NOT CHECK', ...report.unchecked.map((u) => `  - ${flat(u)}`));
+    lines.push('', 'COULD NOT CHECK', ...report.unchecked.map((u) => `  - ${W.flat(u)}`));
     if (report.notFound.length) lines.push('', 'LOOKED FOR, NOT FOUND', `  ${report.notFound.map((r) => r.title).join('; ')}`);
     return `${lines.join('\n')}\n\n${W.CAVEAT}`;
   };

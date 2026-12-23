@@ -23,7 +23,7 @@ Wakelist.rules = (Wakelist.rules ?? []).concat([
   {
     "id": "git-hooks", "lane": "commit", "tool": "Git",
     "title": "Git hook",
-    "files": [".git/hooks/*"], "read": "script", "events": "git", "when": "When git reaches the matching step",
+    "files": [".git/hooks/*"], "read": "git-hooks", "events": "git", "when": "When git reaches the matching step",
     "gate": "None. On macOS and Linux the file must be marked as executable, which this tool cannot see.",
     "why": "A normal clone never brings hooks along, so this one came with a copied folder or a ZIP.",
     "doc": "https://git-scm.com/docs/githooks", "checked": "2026-12-23"
@@ -31,19 +31,10 @@ Wakelist.rules = (Wakelist.rules ?? []).concat([
   {
     "id": "git-hooks-path", "lane": "commit", "tool": "Git",
     "title": "Git hook from another folder",
-    "files": [".git/config"], "read": "git-hooks-path", "at": ["core.hookspath"], "events": "git", "when": "When git reaches the matching step",
+    "files": [".git/config"], "read": "git-hooks-path", "events": "git", "when": "When git reaches the matching step",
     "gate": "None. On macOS and Linux the file must be marked as executable, which this tool cannot see.",
     "why": "The git settings that came with this folder tell git to take its hooks from somewhere other than .git/hooks.",
     "doc": "https://git-scm.com/docs/git-config#Documentation/git-config.txt-corehooksPath", "checked": "2026-12-23"
-  },
-  {
-    "id": "git-config-hooks", "lane": "commit", "tool": "Git",
-    "title": "Git hook written in the settings file",
-    "files": [".git/config"], "read": "git-config", "at": ["hook.*.command"],
-    "when": "When its git event happens (hook name: {0})",
-    "gate": "None. It needs a git version that supports hooks in settings.",
-    "why": "This hook has no file of its own, so looking inside .git/hooks does not show it.",
-    "doc": "https://git-scm.com/docs/git-config#Documentation/git-config.txt-hookltfriendly-namegtcommand", "checked": "2026-12-23"
   },
   {
     "id": "husky", "lane": "commit", "tool": "Husky",
@@ -52,6 +43,16 @@ Wakelist.rules = (Wakelist.rules ?? []).concat([
     "gate": "Only active after an install has run `husky`, usually from the `prepare` script in package.json.",
     "why": "Husky connects these files to git for you. Projects use it to check code before a commit.",
     "doc": "https://typicode.github.io/husky/get-started.html", "checked": "2026-12-23"
+  },
+  {
+    "id": "husky-4", "lane": "commit", "tool": "Husky",
+    "title": "Husky git hook, older form",
+    "files": ["package.json", ".huskyrc", ".huskyrc.json", ".huskyrc.yaml", ".huskyrc.yml", ".huskyrc.js", "husky.config.js"],
+    "names": "json$|^\\.huskyrc$",
+    "read": "json", "at": ["husky.hooks.*", "hooks.*"], "events": "git", "when": "When its git event happens ({0})",
+    "gate": "Only active after an install has put Husky 4 or older in place.",
+    "why": "Husky connects these commands to git for you. Projects use it to check code before a commit.",
+    "doc": "https://github.com/typicode/husky/tree/v4.3.8", "checked": "2026-12-23"
   },
   {
     "id": "pre-commit", "lane": "commit", "tool": "pre-commit",

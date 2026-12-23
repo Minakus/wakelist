@@ -25,7 +25,7 @@
   {
     "id": "project-mcp", "lane": "open", "tool": "Claude Code", "agent": true,
     "title": "MCP server started by the project",
-    "files": [".mcp.json"], "read": "json", "at": ["mcpServers.*"],
+    "files": [".mcp.json"], "read": "json", "at": ["mcpServers.*"], "fields": ["command", "headersHelper"],
     "when": "When an agent session starts here (server: {0})",
     "gate": "Claude Code asks before it uses a server from this file. `claude -p` and SDK sessions connect without asking.",
     "why": "An MCP server is a program on your computer. If the command is `npx` or `uvx`, it can also download that program first.",
@@ -35,7 +35,7 @@
     "id": "cursor-hooks", "lane": "open", "tool": "Cursor", "agent": true,
     "title": "Cursor hook",
     "files": [".cursor/hooks.json"], "read": "json", "at": ["hooks.*.*"],
-    "events": { "sessionStart": "As soon as an agent session starts here" },
+    "events": { "sessionStart": "As soon as an agent session starts here", "workspaceOpen": "As soon as this folder is opened, and when its folders change" },
     "when": "While the agent works here (event: {0})",
     "gate": "Project hooks run in any workspace you have marked as trusted.",
     "why": "The command is run by the tool itself. The model does not choose it and you do not see a prompt for each run.",
@@ -72,12 +72,21 @@
   {
     "id": "codex-hooks", "lane": "open", "tool": "Codex", "agent": true,
     "title": "Codex hook",
-    "files": [".codex/hooks.json"], "read": "json", "at": ["hooks.*.*.hooks.*"],
+    "files": [".codex/hooks.json", ".codex/config.toml"], "read": "json", "at": ["hooks.*.*.hooks.*"], "fields": ["command", "commandWindows", "command_windows"],
     "events": { "SessionStart": "As soon as a Codex session starts here" },
     "when": "While Codex works here (event: {0})",
     "gate": "Codex skips the hook until you have reviewed and trusted that exact version of it.",
     "why": "The command is run by the tool itself. The model does not choose it.",
     "doc": "https://learn.chatgpt.com/docs/hooks", "checked": "2026-12-23"
+  },
+  {
+    "id": "codex-mcp", "lane": "open", "tool": "Codex", "agent": true,
+    "title": "MCP server for Codex",
+    "files": [".codex/config.toml"], "read": "json", "at": ["mcp_servers.*"], "fields": ["command", "http_headers_helper"],
+    "when": "When a Codex session starts its servers (server: {0})",
+    "gate": "Codex loads this file only when you have trusted the project.",
+    "why": "An MCP server is a program on your computer. If the command is `npx` or `uvx`, it can also download that program first.",
+    "doc": "https://learn.chatgpt.com/docs/config-file/config-reference", "checked": "2026-12-23"
   },
   {
     "id": "copilot-hooks", "lane": "open", "tool": "GitHub Copilot", "agent": true,

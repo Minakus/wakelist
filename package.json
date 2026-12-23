@@ -1,7 +1,7 @@
 {
   "name": "wakelist",
   "version": "0.1.0",
-  "description": "See what runs when you open this repo: a page and a small command that list what starts by itself on open, install and commit.",
+  "description": "Shows which commands in a project folder or ZIP start by themselves on open, install and commit, before you open it.",
   "author": "Minakus",
   "license": "MIT",
   "private": true,

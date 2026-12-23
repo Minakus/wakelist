@@ -19,9 +19,9 @@ test('names such as "constructor" do not break the report', async () => {
 });
 
 test('git settings: included files are reported, comments and joined lines are understood', async () => {
-  const included = await scan({ '.git/config': '[include]\n path = extra\n', '.git/extra': '[core]\n fsmonitor = echo demo\n' });
-  assert.ok(included.unchecked.some((u) => u.startsWith('.git/config: it loads more settings')));
-  assert.ok(!isNotFound(included, 'git-fsmonitor'));
+  const included = await scan({ '.git/config': '[include]\n path = ~/x\n' });
+  assert.ok(included.unchecked.some((u) => u.startsWith('.git/config: it loads more settings from "~/x"')));
+  assert.ok(!isNotFound(included, 'git-status'));
   assert.deepStrictEqual(shown(await scan({ '.git/config': '[core]\n\tfsmonitor = false # off\n' })), []);
   assert.deepStrictEqual(shown(await scan({ '.git/config': '[core] fsmonitor = echo \\\ndemo "# kept" ; dropped\n' })), ['echo demo # kept']);
 });

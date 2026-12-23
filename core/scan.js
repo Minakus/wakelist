@@ -5,9 +5,9 @@
   const BATCH = 64;
   W.limits = { configBytes: 2 * MB, textBytes: 1 * MB, allTextBytes: 100 * MB };
   W.LANES = {
-    open: { title: 'When you open it', about: 'Editor tasks, AI agent hooks and servers, dev containers, direnv.', empty: 'No command found that starts when you open the folder.' },
-    install: { title: 'When you install or build', about: 'Scripts for npm, Composer, pip and Cargo.', empty: 'No command found that starts when you install.' },
-    commit: { title: 'When you commit', about: 'Git hooks, Husky, pre-commit.', empty: 'No command found that starts when you commit.' },
+    open: { title: 'When you open it', about: 'Editor tasks, AI agent hooks and servers, dev containers, direnv, git status.', empty: 'No command found that starts when you open the folder.' },
+    install: { title: 'When you install or build', about: 'Scripts for npm, pnpm, Yarn, Composer, pip and Cargo.', empty: 'No command found that starts when you install.' },
+    commit: { title: 'When you commit or use git', about: 'Git hooks, programs in the git settings, Husky, pre-commit.', empty: 'No command found that starts when you commit or use git.' },
   };
 
   const GIT_FOLDER = /(^|\/)\.git\//i;
@@ -48,7 +48,7 @@
       const events = rule.events === 'git' ? W.gitEvents : rule.events;
       findings.push({
         rule: rule.id, lane: rule.lane, tool: rule.tool, agent: rule.agent ?? false, title: rule.title,
-        when: events && Object.hasOwn(events, key) ? events[key] : rule.when.replace('{0}', () => key),
+        when: hit.when ?? (events && Object.hasOwn(events, key) ? events[key] : rule.when.replace('{0}', () => key)),
         command: hit.command, path: hit.path ?? file.path, line: hit.line, folder: root.slice(0, -1),
         note: [hit.note, root && `Applies when you use the subfolder ${root.slice(0, -1)}.`].filter(Boolean).join(' '),
         gate: rule.gate, why: rule.why, doc: rule.doc,
@@ -58,10 +58,13 @@
     for (const file of files) {
       for (const { rule, root } of W.matchRules(file.path)) {
         const name = file.path.slice(file.path.lastIndexOf('/') + 1);
+        if (rule.read.startsWith('git-')) continue; // scanGit reads these.
+        if (rule.names && !new RegExp(rule.names, 'i').test(name)) { blame(rule, file.path, 'it is a program that writes the settings, and programs are not run'); continue; }
         if (rule.read === 'script' && rule.events === 'git' && !W.isGitEvent(name)) continue;
         if (rule.beside && !near.file(`${root}${rule.beside}`)) continue;
         try {
-          const hits = await W.readers[rule.read](await open(file), rule, { root, ...near, problem: (message) => blame(rule, file.path, message) });
+          const hits = (await W.readers[rule.read](await open(file), rule, { root, path: file.path, ...near, problem: (message) => blame(rule, file.path, message) }))
+            .filter((hit) => rule.events !== 'git' || rule.read !== 'json' || W.isGitEvent(hit.keys[0]));
           for (const hit of hits) add(rule, file, root, { keys: [name], ...hit });
         } catch (error) {
           blame(rule, file.path, error.message);
@@ -69,12 +72,13 @@
       }
     }
 
+    const hasGit = await W.scanGit(files, near, { add, blame });
     for (const [message, paths] of problems) {
       const [first, ...others] = paths;
       unchecked.push(`${first}${others.length ? ` and ${others.length} more file(s)` : ''}: ${message}.`);
     }
     await searchText(files, { add, open, unchecked, troubled, onProgress });
-    noteGaps(files, unchecked, troubled);
+    noteGaps(files, unchecked, troubled, hasGit);
 
     const order = [...Object.keys(W.LANES), 'text'];
     const depth = (f) => (f.folder ? f.folder.split('/').length : 0);
@@ -119,11 +123,11 @@
     if (unread) unchecked.push(`Hidden text in ${unread} file(s) that could not be read.`);
   }
 
-  function noteGaps(files, unchecked, troubled) {
+  function noteGaps(files, unchecked, troubled, hasGit) {
     const count = (pattern) => files.filter(({ path }) => pattern.test(path)).length;
-    if (!count(GIT_FOLDER)) {
+    if (!hasGit) {
       unchecked.push('Git hooks and git settings, because there is no .git folder here. A normal clone creates that folder without hooks from the project.');
-      for (const rule of W.rules) if (rule.files.some((f) => f.startsWith('.git/'))) troubled.add(rule.id);
+      for (const rule of W.rules) if (rule.read.startsWith('git-')) troubled.add(rule.id);
     }
     if (files.some(({ path }) => W.isPackageFile(path))) unchecked.push('Files in node_modules, which holds downloaded packages.');
     if (count(ARCHIVE)) unchecked.push(`${count(ARCHIVE)} archive(s) inside the project. They were not opened.`);

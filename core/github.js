@@ -30,8 +30,9 @@
     // Files near the top matter most, so they get the limited number of requests first.
     const blobs = tree.filter((item) => item.type === 'blob').sort((a, b) => a.path.split('/').length - b.path.split('/').length);
     const links = blobs.filter((item) => item.mode === '120000').map((item) => item.path);
+    const git = W.findGit(blobs.map((item) => item.path));
     const files = blobs.filter((item) => item.mode !== '120000').map(({ path, size }) => {
-      const wanted = W.matchRules(path).length > 0 || W.isAgentFile(path);
+      const wanted = W.matchRules(path).length > 0 || W.isAgentFile(path) || W.isExtra(path) || W.isGitPart(path, git);
       const allowed = wanted && left-- > 0;
       return {
         path, size, namesOnly: !allowed,

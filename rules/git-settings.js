@@ -1,0 +1,91 @@
+// Author: Minakus
+// Settings in git's own files that name a program. "*" stands for any name. Checked against real git in tests/real-git.test.js
+// where a plain command can start them; the pager and the mail settings are from the documentation only.
+// "only": a pattern the value must match. "ignore": values that are not a program.
+(globalThis.Wakelist ??= {}).rules = (Wakelist.rules ?? []).concat([
+  {
+    "id": "git-status", "lane": "open", "tool": "Git",
+    "title": "Program attached to git status",
+    "files": [".git/config", ".git/config.worktree"], "read": "git-settings",
+    "settings": {
+      "core.fsmonitor": { "when": "When anything runs `git status` here, which many editors and prompts do for you", "ignore": "^(true|false|yes|no|on|off|\\d+|)$" },
+      "filter.*.clean": { "when": "When `git status`, `git diff` or `git add` looks at a changed file that .gitattributes gives to this filter" },
+      "filter.*.process": { "when": "When `git status`, `git add` or a checkout handles a file that .gitattributes gives to this filter" }
+    },
+    "gate": "Git does not ask before it runs this.",
+    "why": "A normal clone never brings these settings along, so they came with a copied folder or a ZIP, or a tool you ran here added them. Git LFS uses the filter settings for ordinary work.",
+    "doc": "https://git-scm.com/docs/git-config", "checked": "2026-12-23"
+  },
+  {
+    "id": "git-programs", "lane": "commit", "tool": "Git",
+    "title": "Program named in the git settings",
+    "files": [".git/config", ".git/config.worktree"], "read": "git-settings",
+    "settings": {
+      "filter.*.smudge": { "when": "When git writes a file that .gitattributes gives to this filter, such as on checkout" },
+      "gpg.program": { "when": "When git signs or checks a signature. With commit.gpgSign on, that is every commit" },
+      "gpg.*.program": { "when": "When git signs or checks a signature. With commit.gpgSign on, that is every commit" },
+      "gpg.ssh.defaultkeycommand": { "when": "When git signs with an SSH key and no key is set. With commit.gpgSign on, that is every commit" },
+      "core.editor": { "when": "When git opens an editor, such as for a commit message" },
+      "sequence.editor": { "when": "When you run `git rebase -i`" },
+      "trailer.*.command": { "when": "When git adds trailer lines to a commit message" },
+      "trailer.*.cmd": { "when": "When git adds trailer lines to a commit message" },
+      "core.pager": { "when": "When git shows a long result, such as `git log` or `git diff`" },
+      "pager.*": { "when": "When `git {0}` shows its result", "ignore": "^(true|false|yes|no|on|off|\\d+|)$" },
+      "interactive.difffilter": { "when": "When you run `git add -p`" },
+      "diff.external": { "when": "When you run `git diff`" },
+      "diff.*.command": { "when": "When `git diff` shows a file that .gitattributes gives to this driver" },
+      "diff.*.textconv": { "when": "When `git diff` or `git log -p` shows a file that .gitattributes gives to this driver" },
+      "merge.*.driver": { "when": "When a merge changes a file that .gitattributes gives to this driver" },
+      "difftool.*.cmd": { "when": "When you run `git difftool`" },
+      "difftool.*.path": { "when": "When you run `git difftool`" },
+      "mergetool.*.cmd": { "when": "When you run `git mergetool`" },
+      "mergetool.*.path": { "when": "When you run `git mergetool`" },
+      "core.sshcommand": { "when": "When you fetch, pull or push over SSH" },
+      "core.gitproxy": { "when": "When you fetch from a git:// address" },
+      "core.askpass": { "when": "When git needs a password" },
+      "credential.helper": { "when": "When git needs a password", "ignore": "^$" },
+      "credential.*.helper": { "when": "When git needs a password for {0}", "ignore": "^$" },
+      "remote.*.uploadpack": { "when": "When you fetch or pull from {0}. For a folder on this computer it runs here, otherwise on the server" },
+      "remote.*.receivepack": { "when": "When you push to {0}. For a folder on this computer it runs here, otherwise on the server" },
+      "remote.*.vcs": { "when": "When you fetch from or push to {0}. Git starts the program git-remote-<this name>" },
+      "remote.*.url": { "when": "When you fetch or pull from {0}", "only": "^ext::", "with": "vcs" },
+      "remote.*.pushurl": { "when": "When you push to {0}", "only": "^ext::", "with": "vcs" },
+      "url.*.insteadof": { "when": "When you use a remote address that starts with {value}", "only": "^ext::", "show": "name" },
+      "url.*.pushinsteadof": { "when": "When you push to an address that starts with {value}", "only": "^ext::", "show": "name" },
+      "submodule.*.update": { "when": "When you run `git submodule update`", "only": "^!" },
+      "core.alternaterefscommand": { "when": "When git compares with a second object store" },
+      "gc.recentobjectshook": { "when": "When git tidies up its old objects" },
+      "alias.*": { "when": "When you type `git {0}`", "only": "^[!-]" },
+      "alias.*.command": { "when": "When you type `git {0}`", "only": "^[!-]" },
+      "browser.*.cmd": { "when": "When git opens a web page" },
+      "browser.*.path": { "when": "When git opens a web page" },
+      "man.*.cmd": { "when": "When you run `git help`" },
+      "man.*.path": { "when": "When you run `git help`" },
+      "instaweb.httpd": { "when": "When you run `git instaweb`" },
+      "instaweb.browser": { "when": "When you run `git instaweb`" },
+      "guitool.*.cmd": { "when": "When you pick {0} in the Tools menu of git gui" },
+      "sendemail.tocmd": { "when": "When you run `git send-email`" },
+      "sendemail.cccmd": { "when": "When you run `git send-email`" },
+      "sendemail.headercmd": { "when": "When you run `git send-email`" },
+      "sendemail.sendmailcmd": { "when": "When you run `git send-email`" },
+      "sendemail.smtpserver": { "when": "When you run `git send-email`", "only": "[/\\\\]" },
+      "sendemail.*.tocmd": { "when": "When you run `git send-email`" },
+      "sendemail.*.cccmd": { "when": "When you run `git send-email`" },
+      "sendemail.*.headercmd": { "when": "When you run `git send-email`" },
+      "sendemail.*.sendmailcmd": { "when": "When you run `git send-email`" },
+      "sendemail.*.smtpserver": { "when": "When you run `git send-email`", "only": "[/\\\\]" }
+    },
+    "gate": "Git does not ask before it runs this.",
+    "why": "A normal clone never brings these settings along, so they came with a copied folder or a ZIP, or someone set them here.",
+    "doc": "https://git-scm.com/docs/git-config", "checked": "2026-12-23"
+  },
+  {
+    "id": "git-config-hooks", "lane": "commit", "tool": "Git",
+    "title": "Git hook written in the settings file",
+    "files": [".git/config", ".git/config.worktree"], "read": "git-settings",
+    "settings": { "hook.*.command": { "when": "When its git event happens (hook name: {0})" } },
+    "gate": "None. It needs a git version that supports hooks in settings.",
+    "why": "This hook has no file of its own, so looking inside .git/hooks does not show it.",
+    "doc": "https://git-scm.com/docs/git-config#Documentation/git-config.txt-hookltfriendly-namegtcommand", "checked": "2026-12-23"
+  }
+]);

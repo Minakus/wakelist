@@ -4,7 +4,7 @@
   {
     "id": "vscode-folder-open", "lane": "open", "tool": "VS Code",
     "title": "Task that starts with the folder",
-    "files": [".vscode/tasks.json"], "read": "vscode-tasks",
+    "files": [".vscode/tasks.json", "*.code-workspace"], "read": "vscode-tasks",
     "when": "When this folder is opened in VS Code",
     "gate": "VS Code first asks whether you trust the folder. The first time, it also asks whether to allow automatic tasks, unless you already turned them on for every folder.",
     "why": "Opening a folder feels like reading, but this task runs a program with your own permissions.",
@@ -38,14 +38,5 @@
     "gate": "You have to choose to open it in a container.",
     "why": "It runs inside the container. It can still change your project files and use whatever the container was given.",
     "doc": "https://containers.dev/implementors/json_reference/", "checked": "2026-12-23"
-  },
-  {
-    "id": "git-fsmonitor", "lane": "open", "tool": "Git",
-    "title": "Program attached to git status",
-    "files": [".git/config"], "read": "git-config", "at": ["core.fsmonitor"], "ignore": "^(true|false|yes|no|on|off|0|1|)$",
-    "when": "When anything runs `git status` here, which many editors and prompts do for you",
-    "gate": "Nothing in the documentation describes a question before it runs.",
-    "why": "Git calls this program to ask which files changed. A normal clone never brings this setting along, so it came with a copied folder or a ZIP.",
-    "doc": "https://git-scm.com/docs/git-config#Documentation/git-config.txt-corefsmonitor", "checked": "2026-12-23"
   }
 ]);

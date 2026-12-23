@@ -42,10 +42,49 @@
   {
     "id": "cargo-build", "lane": "install", "tool": "Cargo",
     "title": "Rust build program",
-    "files": ["build.rs"], "read": "script", "comment": "//", "beside": "Cargo.toml",
+    "files": ["Cargo.toml"], "read": "cargo", "comment": "//",
     "when": "When you run `cargo build`, `run` or `test` here",
     "gate": "None.",
-    "why": "Cargo compiles this file and runs it before it builds the project. Many ordinary crates have one.",
+    "why": "Cargo compiles this program and runs it before it builds the project. Many ordinary crates have one.",
     "doc": "https://doc.rust-lang.org/cargo/reference/build-scripts.html", "checked": "2026-12-23"
+  },
+  {
+    "id": "cargo-config", "lane": "install", "tool": "Cargo",
+    "title": "Program put into the Rust build",
+    "files": [".cargo/config.toml", ".cargo/config"], "read": "json", "format": "toml", "more": ["include"],
+    "at": ["build.rustc|rustc-wrapper|rustc-workspace-wrapper|rustdoc", "target.*.linker|runner", "registries.*.credential-provider", "registry.credential-provider|global-credential-providers", "credential-alias.*"],
+    "ignore": "^cargo:",
+    "when": "When you run a `cargo` command in this folder ({0})",
+    "gate": "None.",
+    "why": "Cargo starts this program instead of its own, or around it. A different linker is ordinary in projects for small devices.",
+    "doc": "https://doc.rust-lang.org/cargo/reference/config.html", "checked": "2026-12-23"
+  },
+  {
+    "id": "python-backend", "lane": "install", "tool": "pip",
+    "title": "Python build program inside the project",
+    "files": ["pyproject.toml"], "read": "python-backend",
+    "when": "When you run `pip install .` here",
+    "gate": "None.",
+    "why": "backend-path in pyproject.toml tells pip to build with code from this project instead of a downloaded tool.",
+    "doc": "https://peps.python.org/pep-0517/", "checked": "2026-12-23"
+  },
+  {
+    "id": "yarn-path", "lane": "install", "tool": "Yarn",
+    "title": "Yarn program inside the project",
+    "files": [".yarnrc.yml"], "read": "lines",
+    "lines": [{ "match": "^yarnPath:\\s*[\"']?([^\\s\"'#{}|>&*!]+)", "say": "{1}" }], "suspect": "yarnPath",
+    "when": "When you run any `yarn` command here",
+    "gate": "None.",
+    "why": "Your own yarn hands over to this file. Many projects keep an ordinary copy of Yarn this way, so compare it with the official one.",
+    "doc": "https://yarnpkg.com/configuration/yarnrc", "checked": "2026-12-23"
+  },
+  {
+    "id": "pnpmfile", "lane": "install", "tool": "pnpm",
+    "title": "pnpm install program",
+    "files": [".pnpmfile.mjs", ".pnpmfile.cjs"], "read": "script", "comment": "//",
+    "when": "When you run `pnpm install` here",
+    "gate": "None, unless you add `--ignore-pnpmfile`.",
+    "why": "pnpm loads this file as a program. Projects use it to correct what a package asks for.",
+    "doc": "https://pnpm.io/pnpmfile", "checked": "2026-12-23"
   }
 ]);

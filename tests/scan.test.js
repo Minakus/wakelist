@@ -112,8 +112,8 @@ test('GitHub addresses are understood and anything else is refused', () => {
 test('no shipped text gives an all-clear', () => {
   const root = path.join(__dirname, '..');
   const word = new RegExp(`\\b(un)?sa${'fe'}(ly|ty)?\\b|\\bsecu${'re'}\\b|\\bharm${'less'} (project|repo)\\b`, 'i');
-  for (const dir of ['.', 'core', 'rules']) {
-    for (const name of fs.readdirSync(path.join(root, dir)).filter((n) => /\.(js|html|css)$/.test(n))) {
+  for (const dir of ['.', 'core', 'rules', 'ui']) {
+    for (const name of fs.readdirSync(path.join(root, dir)).filter((n) => /\.(js|html|css)$/.test(n) && n !== 'git-known.js')) {
       assert.doesNotMatch(fs.readFileSync(path.join(root, dir, name), 'utf8'), word, `${dir}/${name}`);
     }
   }

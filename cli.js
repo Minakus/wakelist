@@ -56,7 +56,9 @@ async function main(args) {
   return report.findings.length ? 1 : 0;
 }
 
-main(process.argv.slice(2)).then((code) => { process.exitCode = code; }, (error) => {
+if (require.main === module) main(process.argv.slice(2)).then((code) => { process.exitCode = code; }, (error) => {
   console.error(`wakelist: ${error.message}`);
   process.exitCode = 2;
 });
+
+exports.openFolder = openFolder;

@@ -6,19 +6,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src https://api.github.com https://raw.githubusercontent.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<title>Wakelist: see what runs when you open this repo</title>
+<title>Wakelist: what wakes up with this project?</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header>
   <p class="name">Wakelist</p>
-  <h1>See what runs when you open this repo</h1>
+  <h1>What wakes up with this project?</h1>
 </header>
 
 <main>
   <section class="sky" id="sky" aria-label="Choose a project">
     <div class="ask" id="ask">
-      <p class="lead">Drop a project folder or ZIP here before you open it.</p>
+      <p class="lead">Drop a folder or ZIP here before you open it. You will see each command that starts by itself.</p>
       <p class="buttons">
         <label class="button">Choose a ZIP<input type="file" id="pick-zip" accept=".zip"></label>
         <label class="button">Choose a folder<input type="file" id="pick-folder" webkitdirectory></label>
@@ -52,14 +52,20 @@
 
 <script src="core/jsonc.js"></script>
 <script src="core/text.js"></script>
+<script src="core/toml.js"></script>
 <script src="core/readers.js"></script>
 <script src="core/tasks.js"></script>
+<script src="core/projects.js"></script>
 <script src="core/gitconfig.js"></script>
+<script src="core/gitprograms.js"></script>
+<script src="core/git.js"></script>
 <script src="core/match.js"></script>
 <script src="core/scan.js"></script>
 <script src="core/zip.js"></script>
 <script src="core/github.js"></script>
 <script src="core/report.js"></script>
+<script src="rules/git-known.js"></script>
+<script src="rules/git-settings.js"></script>
 <script src="rules/open.js"></script>
 <script src="rules/agents.js"></script>
 <script src="rules/install.js"></script>

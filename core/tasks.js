@@ -26,8 +26,12 @@
     return found;
   };
 
-  W.readers['vscode-tasks'] = (text, rule, { problem }) => {
-    const root = W.parseJsonc(text);
+  W.readers['vscode-tasks'] = (text, rule, { path, problem }) => {
+    const whole = W.parseJsonc(text);
+    // A workspace file holds the same content under "tasks".
+    const isWorkspace = /\.code-workspace$/i.test(path);
+    const root = isWorkspace ? kid(whole, 'tasks') : whole;
+    if (!root) return [];
     const tasks = ['tasks.*', ...Object.keys(SYSTEMS).map((system) => `${system}.tasks.*`)].flatMap((path) => pick(root, path).map(({ node }) => node));
     const byLabel = new Map();
     for (const task of tasks) {
@@ -53,6 +57,6 @@
       if (!own.length && !wanted.length) own.push({ command: `(task of type "${kid(task, 'type')?.value ?? 'unknown'}" with no command written in this file)`, line: task.line, note });
       found.push(...own);
     }
-    return found;
+    return isWorkspace ? found.map((hit) => ({ ...hit, note: ['Starts when you open this workspace file, not the plain folder.', hit.note].filter(Boolean).join(' ') })) : found;
   };
 })(globalThis.Wakelist ??= {});
