@@ -44,18 +44,27 @@
 
   const HUSKY_STUB = /^\. "\$\(dirname "\$0"\)\/h"$/;
 
-  W.scanGit = async (files, near, { add, blame }) => {
+  W.scanGit = async (files, near, { add: report, blame }) => {
+    // Two worktrees can share one folder, so the same command can turn up twice.
+    const told = new Set();
+    const add = (rule, file, root, hit) => {
+      const mark = [rule.id, file.path, hit.line, hit.command].join('\n');
+      if (!told.has(mark)) report(rule, file, root, hit);
+      told.add(mark);
+    };
     const rules = W.rules.filter((rule) => rule.read.startsWith('git-'));
     const [hookRule, movedRule] = ['git-hooks', 'git-hooks-path'].map((id) => rules.find((rule) => rule.id === id));
     const trouble = (path, message) => { for (const rule of rules) blame(rule, path, message); };
     const { folders, pointers } = W.findGit(files.map((file) => file.path));
-    const queue = folders.map((folder) => ({ folder, home: base(folder).toLowerCase() === '.git' ? parent(folder) : folder }));
+    // home: where the working files are. A relative core.hooksPath starts there.
+    const homeOf = (folder) => (base(folder).toLowerCase() === '.git' ? parent(folder) : folder);
+    const queue = folders.map((folder) => ({ folder }));
     const done = new Set();
     const isGiven = (folder) => files.some(({ path }) => path.toLowerCase().startsWith(`${folder.toLowerCase()}/`));
     const visit = (from, target, home) => {
       const folder = resolve(parent(from), target);
       if (folder === null || !isGiven(folder)) trouble(from, `it points git to "${target}", which is not part of what you gave`);
-      else queue.unshift({ folder, home });
+      else queue.push({ folder, home });
     };
 
     for (const path of pointers) {
@@ -67,7 +76,7 @@
 
     const readHooks = async (folder, rule, root, note, line) => {
       let stubs = 0;
-      const hooks = near.inside(folder).filter((file) => W.isGitEvent(base(file.path)));
+      const hooks = near.inside(folder).filter((file) => W.gitEvent(base(file.path)));
       for (const file of hooks) {
         try {
           for (const hit of W.readers.script(await near.open(file), rule)) {
@@ -100,19 +109,21 @@
       return all;
     };
 
-    for (const { folder, home: usual } of queue) {
+    for (const { folder, home: given } of queue) { // It grows while it runs.
+      const usual = given ?? homeOf(folder);
       let home = usual;
-      if (done.has(folder.toLowerCase())) continue;
-      done.add(folder.toLowerCase());
+      const mark = `${folder}\n${usual}`.toLowerCase();
+      if (done.has(mark)) continue;
+      done.add(mark);
       const root = usual ? `${usual}/` : '';
       const common = near.file(join(folder, 'commondir'));
-      if (common) { try { visit(common.path, (await near.open(common)).trim(), usual); } catch (error) { trouble(common.path, error.message); } }
+      if (common) { try { visit(common.path, (await near.open(common)).trim(), given); } catch (error) { trouble(common.path, error.message); } }
       await readHooks(join(folder, 'hooks'), hookRule, root, '');
       const settings = [
         ...await readSettings(join(folder, 'config')),
         ...await readSettings(join(folder, 'config.worktree'), new Set(), 'Git reads this file when extensions.worktreeConfig is on.'),
       ];
-      const moved = settings.find((s) => s.section === 'core' && s.name === 'worktree');
+      const moved = settings.findLast((s) => s.section === 'core' && s.name === 'worktree');
       if (moved) home = resolve(folder, moved.value) ?? home;
       for (const { section, sub, name, value, file, line } of settings) {
         if (section !== 'core' || sub || name !== 'hookspath') continue;

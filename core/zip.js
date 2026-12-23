@@ -11,6 +11,9 @@
     try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { return new TextDecoder('latin1').decode(bytes); }
   };
 
+  // Unpacking drops empty and "." steps. Windows also drops dots and spaces at the end of a name.
+  const cleanPath = (path) => path.replace(/^[a-z]:/i, '').split('/').map((step) => step.replace(/[. ]+$/, '')).filter(Boolean).join('/');
+
   W.openZip = async function openZip(blob) {
     const tailStart = Math.max(0, blob.size - 65557);
     const tail = await bytesOf(blob, tailStart, blob.size);
@@ -30,6 +33,7 @@
     const files = [];
     const budget = { left: W.zipLimits.inflatedBytes };
     const links = [];
+    let climbs = 0;
     let at = 0;
     for (let i = 0; i < count; i++) {
       if (at + 46 > list.byteLength || list.getUint32(at, true) !== 0x02014b50) throw new Error(BROKEN);
@@ -42,9 +46,11 @@
         rawName: nameOf(new Uint8Array(list.buffer, at + 46, nameLength)),
       };
       at += 46 + nameLength + list.getUint16(at + 30, true) + list.getUint16(at + 32, true);
-      const path = entry.rawName.replaceAll('\\', '/').replace(/^(\.?\/)+/, '');
+      const slashed = entry.rawName.replaceAll('\\', '/');
+      const path = cleanPath(slashed);
+      if (/(^|\/)\.\.(\/|$)/.test(slashed)) climbs++;
       if (entry.isLink) links.push({ path });
-      else if (path && !path.endsWith('/') && !path.startsWith('__MACOSX/')) files.push({ path, size: entry.size, locked: Boolean(entry.flags & 1), read: () => readEntry(blob, entry, budget) });
+      else if (path && !slashed.endsWith('/') && !path.startsWith('__MACOSX/')) files.push({ path, size: entry.size, locked: Boolean(entry.flags & 1), read: () => readEntry(blob, entry, budget) });
     }
     // The list goes on after the promised number of files, so some would be missed.
     if (at !== list.byteLength) throw new Error(BROKEN);
@@ -53,6 +59,7 @@
     const notes = [];
     const locked = files.filter((f) => f.locked).length;
     if (locked) notes.push(`${locked} password protected file(s) in the ZIP.`);
+    if (climbs) notes.push(`Where ${climbs} file(s) with ".." in their name end up. Unpacking programs differ, so they were read as if the dots were not there.`);
     const seen = new Set();
     const twice = files.find(({ path }) => seen.size === seen.add(path.toLowerCase()).size);
     if (twice) notes.push(`Which copy of ${twice.path} you will get. The ZIP holds that name more than once, and unpacking programs differ. Every copy was read here.`);

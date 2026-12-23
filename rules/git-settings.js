@@ -55,6 +55,7 @@
       "submodule.*.update": { "when": "When you run `git submodule update`", "only": "^!" },
       "core.alternaterefscommand": { "when": "When git compares with a second object store" },
       "gc.recentobjectshook": { "when": "When git tidies up its old objects" },
+      "imap.tunnel": { "when": "When you run `git imap-send`" },
       "alias.*": { "when": "When you type `git {0}`", "only": "^[!-]" },
       "alias.*.command": { "when": "When you type `git {0}`", "only": "^[!-]" },
       "browser.*.cmd": { "when": "When git opens a web page" },

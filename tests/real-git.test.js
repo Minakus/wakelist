@@ -63,6 +63,11 @@ const CASES = {
     git('init', '-q', '--bare', 'data'); fs.appendFileSync(path.join(repo, 'data/config'), section('core', 'bare = false', 'worktree = ..', `fsmonitor = "${ECHO}"`));
     for (const name of ['objects', 'refs']) fs.writeFileSync(path.join(repo, 'data', name, 'keep'), '');
   }],
+  'a shared folder named in commondir': [section('core', `fsmonitor = "${ECHO}"`), ['status'], {}, (repo) => {
+    fs.mkdirSync(path.join(repo, 'store')); fs.writeFileSync(path.join(repo, '.git/commondir'), '../store\n');
+    for (const name of ['config', 'objects', 'refs', 'hooks']) fs.renameSync(path.join(repo, '.git', name), path.join(repo, 'store', name));
+  }],
+  'imap tunnel on imap-send': [section('imap', `tunnel = "${ECHO}"`, 'folder = x'), ['imap-send'], {}, null, 'From x Mon Sep 17 00:00:00 2001\nFrom: a <a@example.test>\nDate: Mon, 1 Jan 2026 00:00:00 +0000\nSubject: [PATCH] x\n\nx\n'],
   'settings in config.worktree': [section('core', 'repositoryFormatVersion = 1') + section('extensions', 'worktreeConfig = true'), ['status'], { '.git/config.worktree': section('core', `fsmonitor = "${ECHO}"`) }],
   'settings in an included file': [section('include', 'path = ../extra.ini'), ['status'], { 'extra.ini': section('core', `fsmonitor = "${ECHO}"`) }],
   'settings in a file included twice over': [section('includeIf "gitdir:**"', 'path = one'), ['status'], { '.git/one': section('include', 'path = two'), '.git/two': section('core', `fsmonitor = "${ECHO}"`) }],

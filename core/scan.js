@@ -44,7 +44,8 @@
     if (partial) for (const rule of W.rules) troubled.add(rule.id);
 
     const add = (rule, file, root, hit) => {
-      const [key = ''] = hit.keys ?? [];
+      const [name = ''] = hit.keys ?? [];
+      const key = (rule.events === 'git' && W.gitEvent(name)) || name;
       const events = rule.events === 'git' ? W.gitEvents : rule.events;
       findings.push({
         rule: rule.id, lane: rule.lane, tool: rule.tool, agent: rule.agent ?? false, title: rule.title,
@@ -60,11 +61,11 @@
         const name = file.path.slice(file.path.lastIndexOf('/') + 1);
         if (rule.read.startsWith('git-')) continue; // scanGit reads these.
         if (rule.names && !new RegExp(rule.names, 'i').test(name)) { blame(rule, file.path, 'it is a program that writes the settings, and programs are not run'); continue; }
-        if (rule.read === 'script' && rule.events === 'git' && !W.isGitEvent(name)) continue;
+        if (rule.read === 'script' && rule.events === 'git' && !W.gitEvent(name)) continue;
         if (rule.beside && !near.file(`${root}${rule.beside}`)) continue;
         try {
           const hits = (await W.readers[rule.read](await open(file), rule, { root, path: file.path, ...near, problem: (message) => blame(rule, file.path, message) }))
-            .filter((hit) => rule.events !== 'git' || rule.read !== 'json' || W.isGitEvent(hit.keys[0]));
+            .filter((hit) => rule.events !== 'git' || rule.read !== 'json' || W.gitEvent(hit.keys[0]));
           for (const hit of hits) add(rule, file, root, { keys: [name], ...hit });
         } catch (error) {
           blame(rule, file.path, error.message);

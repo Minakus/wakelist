@@ -14,7 +14,8 @@
       if (c === '\n') { line++; at++; }
       else if (c === ' ' || c === '\t' || c === '\r' || c === '\uFEFF') at++;
       else if (c === '/' && text[at + 1] === '/') {
-        while (at < text.length && text[at] !== '\n') at++;
+        while (at < text.length && !'\n\r\u2028\u2029'.includes(text[at])) at++;
+        if (text[at] === '\u2028' || text[at] === '\u2029') fail('programs differ on where this comment ends');
       } else if (c === '/' && text[at + 1] === '*') {
         const end = text.indexOf('*/', at + 2);
         if (end < 0) fail('comment is never closed');

@@ -38,30 +38,46 @@
     return rule.id.startsWith('devcontainer') ? [...node.kids.values()].flatMap((item) => commands(item, rule)) : [];
   };
 
+  // Python ends a comment at a lone \r, JavaScript also at U+2028 and U+2029.
+  const BREAK = /\r\n|[\n\r\u2028\u2029]/;
+  const USUAL_SHELL = /^#!\s*\/(usr\/(local\/)?)?bin\/(env\s+)?(sh|bash|dash|zsh|ksh|python3?|node|perl|ruby)\s*$/;
+
   const script = (text, rule) => {
     if (text.includes('\0')) return [{ command: '(a compiled program, not readable text)', line: 1 }];
     const comment = rule.comment ?? '#';
-    const lines = text.replace(/^\uFEFF/, '').split('\n');
-    const first = lines.findIndex((l) => l.trim() && !l.trim().startsWith(comment));
-    return first < 0 ? [] : [{ command: lines.slice(first).join('\n').trim(), line: first + 1 }];
+    const rows = text.replace(/^\uFEFF/, '').split(BREAK);
+    const first = rows.findIndex((l) => l.trim() && !l.trim().startsWith(comment));
+    const odd = rows[0].startsWith('#!') && !USUAL_SHELL.test(rows[0]);
+    if (first < 0) return odd ? [{ command: rows[0].trim(), line: 1 }] : [];
+    return [{ command: `${odd && first > 0 ? `${rows[0].trim()}\n` : ''}${rows.slice(first).join('\n').trim()}`, line: odd ? 1 : first + 1 }];
   };
 
-  // Reads formats such as YAML line by line. A line with a known key in a shape no pattern fits is reported.
+  // One YAML value: a plain or quoted text, or a block after | or >. Returns null for any other form.
+  const yamlValue = (raw, more) => {
+    if (/^[|>][-+\d]*\s*(#.*)?$/.test(raw)) return more.map((l) => l.trim()).filter(Boolean).join('\n');
+    const whole = [raw, ...more.map((l) => l.trim())].filter(Boolean).join(' ').trim();
+    const quoted = whole.match(/^(?:"((?:[^"\\]|\\["\\/])*)"|'((?:[^']|\'\')*)')\s*(?:#.*)?$/);
+    if (quoted) return quoted[1]?.replace(/\\(.)/g, '$1') ?? quoted[2].replaceAll("''", "'");
+    if (/^["'&*!{[|>%@`]/.test(whole)) return null;
+    const note = whole.search(/\s#/);
+    return (note < 0 ? whole : whole.slice(0, note)).trim();
+  };
+
+  // Reads YAML line by line. A line with a known key in a shape no pattern fits is reported.
   const lines = (text, rule, { problem }) => {
-    const all = text.replaceAll('\r', '').split('\n');
+    const all = text.split(BREAK);
     const indent = (line) => line.length - line.trimStart().length;
     return all.flatMap((raw, i) => {
       if (raw.trimStart().startsWith('#')) return [];
       for (const { match, say } of rule.lines) {
-        const hit = raw.match(new RegExp(match));
+        const hit = raw.trimEnd().match(new RegExp(match));
         if (!hit) continue;
-        let value = hit[1] ?? '';
-        if (/^[|>][-+\d]*$/.test(value.trim())) {
-          const rest = all.slice(i + 1);
-          const end = rest.findIndex((l) => l.trim() && indent(l) <= indent(raw));
-          value = rest.slice(0, end < 0 ? undefined : end).map((l) => l.trim()).filter(Boolean).join('\n');
-        }
-        return say ? [{ command: say.replace('{1}', () => value), line: i + 1 }] : [];
+        if (!say) return [];
+        const column = raw.search(/[^\s-]/);
+        const rest = all.slice(i + 1);
+        const end = rest.findIndex((l) => l.trim() && indent(l) <= column);
+        const value = yamlValue(hit[1], rest.slice(0, end < 0 ? undefined : end));
+        if (value !== null) return [{ command: say.replace('{1}', () => value), line: i + 1 }];
       }
       if (new RegExp(rule.suspect).test(raw)) problem(`line ${i + 1} is written in a form this tool cannot read`);
       return [];

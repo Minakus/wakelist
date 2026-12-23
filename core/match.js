@@ -9,7 +9,11 @@
   // Paths a rule reads through another file, or can only name. Needed so that GitHub is asked for them.
   W.isExtra = (path) => !W.isPackageFile(path) && /(^|\/)(build\.rs|build\/[^/]+\.rs)$/is.test(path);
 
-  W.isGitEvent = (name) => Object.hasOwn(W.gitEvents, name);
+  // Windows also starts Pre-Commit and pre-commit.exe as the pre-commit hook.
+  W.gitEvent = (name = '') => {
+    const plain = name.toLowerCase().replace(/\.exe$/, '');
+    return Object.hasOwn(W.gitEvents, plain) ? plain : null;
+  };
 
   const matcher = (pattern) => new RegExp(`^((?:.*/)?)${pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[^/]+')}$`, 'is');
 

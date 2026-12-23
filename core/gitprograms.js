@@ -30,7 +30,7 @@
         if (use.ignore && fits(use.ignore, value)) continue;
         if (use.only && !fits(use.only, command) && !(use.with && beside(use.with))) continue;
         const event = section === 'hook' && beside('event');
-        hits.push({ rule: use.rule, file, line, note, command, when: event && W.isGitEvent(event) ? W.gitEvents[event] : fill(use.when, isNamed ? name : sub, value) });
+        hits.push({ rule: use.rule, file, line, note: [`Setting: ${[section, sub, name].filter(Boolean).join('.')}.`, note].filter(Boolean).join(' '), command, when: W.gitEvent(event || '') ? W.gitEvents[W.gitEvent(event)] : fill(use.when, isNamed ? name : sub, value) });
       }
       if (!uses.length && !known(setting).length) {
         if (!strangers.has(file.path)) strangers.set(file.path, new Set());

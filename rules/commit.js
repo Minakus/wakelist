@@ -17,6 +17,17 @@
   "post-applypatch": "After you apply a mailed patch",
   "pre-auto-gc": "When git tidies up by itself",
   "reference-transaction": "Whenever git changes a branch or tag",
+  "sendemail-validate": "When you run `git send-email`",
+  "push-to-checkout": "When someone pushes into this folder",
+  "pre-receive": "When someone pushes into this folder",
+  "proc-receive": "When someone pushes into this folder",
+  "update": "When someone pushes into this folder",
+  "post-receive": "When someone pushes into this folder",
+  "post-update": "When someone pushes into this folder",
+  "p4-changelist": "When you run `git p4 submit`",
+  "p4-prepare-changelist": "When you run `git p4 submit`",
+  "p4-post-changelist": "When you run `git p4 submit`",
+  "p4-pre-submit": "When you run `git p4 submit`",
   "fsmonitor-watchman": "When git looks for changed files, if core.fsmonitor points to it"
 };
 Wakelist.rules = (Wakelist.rules ?? []).concat([
@@ -60,7 +71,7 @@ Wakelist.rules = (Wakelist.rules ?? []).concat([
     "files": [".pre-commit-config.yaml"], "read": "lines",
     "lines": [
       { "match": "^\\s*(?:-\\s*)?repo:\\s*[\"']?(?:local|meta)\\b" },
-      { "match": "^\\s*(?:-\\s*)?repo:\\s*[\"']?([^\\s\"'#{}]+)", "say": "download and run hooks from {1}" },
+      { "match": "^\\s*(?:-\\s*)?repo:\\s*(\\S.*)$", "say": "download and run hooks from {1}" },
       { "match": "^\\s*(?:-\\s*)?entry:\\s*(\\S.*)$", "say": "{1}" }
     ],
     "suspect": "\\b(?:entry|repo)[\"']?\\s*:",

@@ -8,7 +8,10 @@
   const move = (count) => { for (const end = at + count; at < end; at++) if (text[at] === '\n') line++; };
   const skip = (blank) => {
     for (;;) {
-      if (text[at] === '#') while (at < text.length && text[at] !== '\n') at++;
+      if (text[at] === '#') while (at < text.length && text[at] !== '\n') {
+        if (text[at] === '\r' && text[at + 1] !== '\n') fail('a comment holds a stray carriage return');
+        at++;
+      }
       if (at >= text.length || !blank.includes(text[at])) return text[at];
       move(1);
     }

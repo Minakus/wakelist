@@ -12,7 +12,10 @@
     const command = first(layers, 'command');
     if (isText(script)) return { command: `${first(layers, 'type')?.value ?? 'npm'} run ${script.value}`, line: script.line };
     if (!command) return null;
-    return { command: [kid(command, 'value')?.value ?? command.value ?? '', ...words(first(layers, 'args'))].join(' '), line: command.line ?? task.line };
+    // The task can bring its own shell, which is then the program that starts.
+    const shell = layers.map((layer) => kid(kid(layer, 'options'), 'shell')).find(Boolean);
+    const program = isText(kid(shell, 'executable')) ? [kid(shell, 'executable').value, ...words(kid(shell, 'args'))] : [];
+    return { command: [...program, kid(command, 'value')?.value ?? command.value ?? '', ...words(first(layers, 'args'))].join(' '), line: command.line ?? task.line };
   };
 
   const commandsOf = (root, task, note) => {

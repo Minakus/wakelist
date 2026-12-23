@@ -72,7 +72,7 @@
     "id": "yarn-path", "lane": "install", "tool": "Yarn",
     "title": "Yarn program inside the project",
     "files": [".yarnrc.yml"], "read": "lines",
-    "lines": [{ "match": "^yarnPath:\\s*[\"']?([^\\s\"'#{}|>&*!]+)", "say": "{1}" }], "suspect": "yarnPath",
+    "lines": [{ "match": "^yarnPath:\\s*(\\S.*)$", "say": "{1}" }], "suspect": "yarnPath",
     "when": "When you run any `yarn` command here",
     "gate": "None.",
     "why": "Your own yarn hands over to this file. Many projects keep an ordinary copy of Yarn this way, so compare it with the official one.",
