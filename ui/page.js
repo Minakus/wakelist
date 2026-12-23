@@ -29,7 +29,7 @@
       const report = await W.scan(files, { ...rest, onProgress });
       if (mine !== turn) return;
       current = { name, report };
-      $('project').textContent = W.visible(name);
+      $('project').textContent = W.flat(name);
       $('summary').textContent = W.summary(report);
       $('caveat').textContent = W.CAVEAT;
       $('status').textContent = '';

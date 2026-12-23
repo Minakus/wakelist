@@ -19,11 +19,11 @@
     command.tabIndex = 0;
     const node = el('article', 'finding',
       el('h3', '', f.title, f.agent ? el('span', 'agent', 'AI agent') : ''),
-      prose('p', '', W.visible(f.when)),
+      prose('p', '', W.flat(f.when)),
       command,
       command.textContent.split('\n').length > 10 || command.textContent.length > 350 ? el('p', 'quiet', 'This is a long one. Scroll inside the box to see all of it.') : '',
-      el('p', 'where', `${W.visible(f.path)}, line ${f.line}`),
-      f.note ? el('p', 'note', W.visible(f.note)) : '',
+      el('p', 'where', `${W.flat(f.path)}, line ${f.line}`),
+      f.note ? el('p', 'note', W.flat(f.note)) : '',
       prose('p', '', f.why),
       el('p', 'label', 'What stands in the way'),
       prose('p', '', f.gate),
@@ -50,7 +50,7 @@
     if (!report) return;
     const hidden = report.findings.filter((f) => f.lane === 'text');
     const lists = el('div', 'lists',
-      el('div', '', el('h2', '', 'Could not check'), el('ul', '', ...report.unchecked.map((u) => el('li', '', W.visible(u))))),
+      el('div', '', el('h2', '', 'Could not check'), el('ul', '', ...report.unchecked.map((u) => el('li', '', W.flat(u))))),
       el('div', '', el('h2', '', 'Looked for, not found'), el('ul', 'short', ...report.notFound.map((r) => el('li', '', r.title)))));
     more.replaceChildren(...(hidden.length ? [el('section', 'hidden-text', el('h2', '', 'Hidden text'), el('div', 'grid', ...hidden.map(finding)))] : []), lists);
   };

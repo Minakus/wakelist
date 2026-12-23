@@ -43,15 +43,16 @@ This is the only part of the page that uses the internet, and only after you pre
 
 | When | What |
 | --- | --- |
-| You open it | VS Code tasks set to run on folder open, including the tasks they start<br>Hooks for Claude Code, Cursor, Gemini CLI, Codex and GitHub Copilot<br>MCP servers for Claude Code, Cursor, Gemini CLI and VS Code<br>Dev container commands, with the one that runs on your own computer listed separately<br>direnv, and a program attached to `git status` |
-| You install or build | npm install scripts and the `node-gyp` build that npm adds by itself<br>Composer scripts, `setup.py`, `build.rs` |
-| You commit | Git hooks, hooks moved to another folder or written in `.git/config`, Husky, pre-commit |
+| You open it | VS Code tasks set to run on folder open, in the folder or in a workspace file, including the tasks they start<br>Hooks for Claude Code, Cursor, Gemini CLI, Codex and GitHub Copilot<br>MCP servers for Claude Code, Cursor, Gemini CLI, Codex and VS Code<br>Dev container commands, with the one that runs on your own computer listed separately<br>direnv<br>Programs that git starts on `git status`: `core.fsmonitor` and content filters |
+| You install or build | npm install scripts and the `node-gyp` build that npm adds by itself, `.pnpmfile`, `yarnPath`<br>Composer scripts, `setup.py`, a Python build backend inside the project<br>The Cargo build program under any name, and programs put into the build by `.cargo/config.toml` |
+| You commit or use git | Git hooks, hooks moved to another folder or written in the settings, Husky, pre-commit<br>Every other git setting that names a program, such as signing, editor, pager, diff, merge, SSH and password helpers |
 | You or an agent reads it | Text in invisible tag characters, characters that change the reading order, long runs of invisible characters |
 
 Each finding shows the full command, the file and line, when it runs, what has to happen first (such as a trust question), why it matters, and a link to the official documentation. Every rule was checked against that documentation, and the rule records the date.
 
 ## How it works
 
+- Git settings are followed the way git does it: `.git/config`, `config.worktree`, included files, a `.git` file that points to another folder, and git folders under another name. A setting that git's documentation does not list goes to "Could not check". Where a plain command can start the program, the tests let real git run a harmless `echo` and then look for it in the report.
 - It only reads text. It does not run, install, unpack to disk or follow links.
 - A ZIP is read in memory: the file list first, then the files that are needed. Password protected, damaged and oversized ZIPs get a clear message. A file that unpacks to more than it promised is stopped.
 - Comments and trailing commas in JSON, odd letter case in file names, and commands pushed out of view with hundreds of spaces do not hide a finding. Invisible characters are written out, like `⟨U+202E⟩`.
@@ -64,7 +65,8 @@ Please read these. The result is a list of what was found, never a verdict on th
 - **Most findings are ordinary.** Many good projects have a `postinstall` script or a Husky hook. Wakelist shows the command. You decide.
 - **It does not judge what a command does.** If a task runs `node setup.js`, you still have to read `setup.js`.
 - **It does not look at your dependencies.** An installed package can have its own install script.
-- **It knows a fixed list of tools.** "Not found" means "not in the places this tool knows". Editor extensions, Makefiles, notebooks and the project's own code are outside it.
+- **It knows a fixed list of tools.** "Not found" means "not in the places this tool knows". Editor extensions, editor settings that name a program, Makefiles, notebooks and the project's own code are outside it.
+- **Git aliases** are shown only when they start a shell command or begin with an option. The pager and `git send-email` settings come from the documentation and were not tried with git.
 - **Things it could not read are listed** under "Could not check". Look at that part too.
 - A dropped folder cannot be read in Chrome when the page is opened from disk. The **Choose a folder** button works. When the page comes from a web server, dropping works too.
 - The page was tried in Chrome on Windows only. It needs `DecompressionStream`, which current Firefox and Safari list as supported.

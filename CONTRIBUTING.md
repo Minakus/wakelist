@@ -26,12 +26,14 @@ Run the tests with `npm test`. There is nothing to install. The browser test use
 | --- | --- |
 | `lane` | `open`, `install`, `commit` or `text` |
 | `files` | Paths to match, in any folder. `*` stands for one name. |
-| `read` | The reader in `core/readers.js`: `json`, `script`, `lines`, `git-config` and a few special ones |
+| `read` | The reader in `core/readers.js`: `json` (also reads TOML), `script`, `lines` and a few special ones |
 | `at` | Where the command is. `*` is every key or item, `a\|b` is a choice of keys. |
 | `{0}` in `when` | The first key that `*` or `a\|b` matched |
 | `events` | Better wording for certain keys, such as `SessionStart` |
 
-A JSON or script based tool needs no code at all.
+A JSON, TOML or script based tool needs no code at all.
+
+Git settings are different: add the name to `rules/git-settings.js`, and a case to `tests/real-git.test.js` if a plain git command can start it. `rules/git-known.js` is made by `tools/git_names.js`.
 
 ## House rules
 
