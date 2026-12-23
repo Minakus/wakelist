@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<!-- Author: Minakus -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src https://api.github.com https://raw.githubusercontent.com; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Wakelist: see what runs when you open this repo</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <p class="name">Wakelist</p>
+  <h1>See what runs when you open this repo</h1>
+</header>
+
+<main>
+  <section class="sky" id="sky" aria-label="Choose a project">
+    <div class="ask" id="ask">
+      <p class="lead">Drop a project folder or ZIP here before you open it.</p>
+      <p class="buttons">
+        <label class="button">Choose a ZIP<input type="file" id="pick-zip" accept=".zip"></label>
+        <label class="button">Choose a folder<input type="file" id="pick-folder" webkitdirectory></label>
+        <button type="button" class="plain" id="sample">Try the sample project</button>
+      </p>
+      <p class="quiet">Your files stay on this computer. Nothing in them is run.</p>
+    </div>
+    <div class="answer" id="answer" hidden>
+      <p class="of" id="project"></p>
+      <p class="lead" id="summary"></p>
+      <p class="quiet" id="caveat"></p>
+      <p class="buttons">
+        <button type="button" class="button" id="copy">Copy report</button>
+        <button type="button" class="plain" id="again">Check another project</button>
+      </p>
+    </div>
+    <p class="status" id="status" role="status"></p>
+    <div class="suns" aria-hidden="true"><i data-lane="open"></i><i data-lane="install"></i><i data-lane="commit"></i></div>
+  </section>
+
+  <div class="lanes" id="lanes"></div>
+
+  <section class="more" id="more" hidden></section>
+
+  <form class="github" id="github">
+    <label for="repo">Not downloaded yet? Look at a public GitHub repository first.</label>
+    <div class="row"><input id="repo" type="text" placeholder="github.com/owner/repo" autocomplete="off" spellcheck="false"><button class="button">Look it up</button></div>
+    <p class="quiet">This is the only part that uses the internet. It asks GitHub for the file list and for the files that hold commands.</p>
+  </form>
+</main>
+
+<script src="core/jsonc.js"></script>
+<script src="core/text.js"></script>
+<script src="core/readers.js"></script>
+<script src="core/scan.js"></script>
+<script src="core/zip.js"></script>
+<script src="core/github.js"></script>
+<script src="core/report.js"></script>
+<script src="rules/open.js"></script>
+<script src="rules/agents.js"></script>
+<script src="rules/install.js"></script>
+<script src="rules/commit.js"></script>
+<script src="rules/hidden-text.js"></script>
+<script src="examples/demo-files.js"></script>
+<script src="ui/load.js"></script>
+<script src="ui/show.js"></script>
+<script src="ui/page.js"></script>
+</body>
+</html>
