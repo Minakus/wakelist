@@ -3,7 +3,8 @@
 (function (W) {
   const isText = (node) => node?.type === 'value' && typeof node.value === 'string';
   const kid = (node, name) => (node?.type === 'object' ? node.kids.get(name) : undefined);
-  const quote = (word) => (/^[\w@%+=:,./\\$~{}-]+$/.test(word) ? word : JSON.stringify(word));
+  // Quotes are only for reading. A word like | is left bare because VS Code hands it to the shell that way.
+  const quote = (word) => (/\s|^$/.test(word) ? `"${word}"` : word);
   const words = (node) => (node?.type === 'array' ? node.kids : []).map((arg) => String(kid(arg, 'value')?.value ?? arg.value ?? '')).map(quote);
 
   // "scripts.install|prepare" picks named keys, "*" picks every key or list item.

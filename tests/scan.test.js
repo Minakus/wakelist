@@ -41,6 +41,8 @@ test('a task shows its per-system commands and the tasks it starts', async () =>
   const { findings } = await scan({ '.vscode/tasks.json': JSON.stringify({ tasks }) });
   assert.deepStrictEqual(findings.map((f) => f.command), ['echo demo', 'echo windows', 'echo second']);
   assert.match(findings[1].note, /On Windows/);
+  const piped = await scan({ '.vscode/tasks.json': JSON.stringify({ tasks: [{ command: 'echo', args: ['a b', '|', 'cat'], runOptions: { runOn: 'folderOpen' } }] }) });
+  assert.strictEqual(piped.findings[0].command, 'echo "a b" | cat');
 });
 
 test('a file that cannot be parsed is reported, not counted as "not found"', async () => {

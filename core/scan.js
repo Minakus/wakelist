@@ -2,6 +2,7 @@
 // Runs every rule over a list of { path, size, read } files. Nothing in here executes, resolves or downloads what it reads.
 (function (W) {
   const MB = 1024 * 1024;
+  const BATCH = 64;
   W.limits = { configBytes: 2 * MB, textBytes: 1 * MB, allTextBytes: 100 * MB };
   W.LANES = {
     open: { title: 'When you open it', about: 'Editor tasks, AI agent hooks and servers, dev containers, direnv.', empty: 'No command found that starts when you open the folder.' },
@@ -31,6 +32,7 @@
     const findings = [];
     const unchecked = [...notes];
     const troubled = new Set();
+    const problems = new Map();
     const texts = new Map();
     const open = (file) => {
       if (!texts.has(file)) {
@@ -66,12 +68,15 @@
           for (const hit of hits) add(rule, file, root, { keys: [name], ...hit });
         } catch (error) {
           troubled.add(rule.id);
-          const reason = `${file.path}: ${error.message}.`;
-          if (!unchecked.includes(reason)) unchecked.push(reason);
+          problems.set(error.message, (problems.get(error.message) ?? new Set()).add(file.path));
         }
       }
     }
 
+    for (const [message, paths] of problems) {
+      const [first, ...others] = paths;
+      unchecked.push(`${first}${others.length ? ` and ${others.length} more file(s)` : ''}: ${message}.`);
+    }
     await searchText(files, { add, open, unchecked, troubled, onProgress });
     noteGaps(files, unchecked, troubled);
 
@@ -90,12 +95,17 @@
     let unread = 0;
     const rules = W.rules.filter((rule) => rule.read === 'unicode');
     const texts = files.filter(({ path }) => !SKIP_FOLDER.test(path) && !GIT_FOLDER.test(path) && !NOT_TEXT.test(path) && !ARCHIVE.test(path));
-    for (const [i, file] of texts.entries()) {
-      if (file.size > W.limits.textBytes) { tooLarge++; continue; }
-      if (file.namesOnly) continue;
-      if (file.size > budget) { overBudget++; continue; }
-      budget -= file.size;
-      if (i % 200 === 0) await onProgress(i, texts.length);
+    const chosen = texts.filter((file) => {
+      if (file.size > W.limits.textBytes) tooLarge++;
+      else if (!file.namesOnly && file.size > budget) overBudget++;
+      else if (!file.namesOnly) { budget -= file.size; return true; }
+      return false;
+    });
+    for (const [i, file] of chosen.entries()) {
+      if (i % BATCH === 0) {
+        await onProgress(i, chosen.length);
+        await Promise.allSettled(chosen.slice(i, i + BATCH).map(open));
+      }
       let text;
       try { text = await open(file); } catch { unread++; continue; }
       if (text.slice(0, 8000).includes('\0')) continue;

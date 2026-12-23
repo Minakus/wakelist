@@ -35,7 +35,7 @@
       const entry = {
         flags: list.getUint16(at + 8, true), method: list.getUint16(at + 10, true),
         packed: list.getUint32(at + 20, true), size: list.getUint32(at + 24, true),
-        header: list.getUint32(at + 42, true) + shift,
+        header: list.getUint32(at + 42, true) + shift, nameLength,
         rawName: nameOf(new Uint8Array(list.buffer, at + 46, nameLength)),
       };
       at += 46 + nameLength + list.getUint16(at + 30, true) + list.getUint16(at + 32, true);
@@ -56,13 +56,17 @@
   async function readEntry(blob, entry, budget) {
     if (entry.flags & 1) throw new Error('it is password protected');
     if (entry.method !== 0 && entry.method !== 8) throw new Error(`it is packed in a way this tool cannot read (method ${entry.method})`);
-    const head = await bytesOf(blob, entry.header, entry.header + 30);
+    // One read for the header, the name and the data. The extra field is usually short.
+    let near = await bytesOf(blob, entry.header, entry.header + 30 + entry.nameLength + 256 + entry.packed);
+    const head = near;
     if (head.byteLength < 30 || head.getUint32(0, true) !== 0x04034b50) throw new Error('it is damaged inside the ZIP');
-    const nameEnd = entry.header + 30 + head.getUint16(26, true);
-    const localName = nameOf(new Uint8Array((await bytesOf(blob, entry.header + 30, nameEnd)).buffer));
+    const localLength = head.getUint16(26, true);
+    const start = 30 + localLength + head.getUint16(28, true);
+    if (start + entry.packed > near.byteLength) near = await bytesOf(blob, entry.header, entry.header + start + entry.packed);
+    if (start + entry.packed > near.byteLength) throw new Error('it is damaged inside the ZIP');
+    const localName = nameOf(new Uint8Array(near.buffer, 30, localLength));
     if (localName !== entry.rawName) throw new Error(`the ZIP gives it a second name, "${W.visible(localName)}"`);
-    const start = nameEnd + head.getUint16(28, true);
-    const packed = blob.slice(start, start + entry.packed);
+    const packed = new Blob([new Uint8Array(near.buffer, start, entry.packed)]);
     const stream = entry.method === 8 ? packed.stream().pipeThrough(new DecompressionStream('deflate-raw')) : packed.stream();
 
     // Stop at the promised size, so a small file cannot unpack into gigabytes.

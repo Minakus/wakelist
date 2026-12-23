@@ -4,6 +4,7 @@
   const API = 'https://api.github.com/repos/';
   const RAW = 'https://raw.githubusercontent.com/';
   const MAX_FILES = 200;
+  const AT_ONCE = 12;
 
   W.parseRepo = (input) => {
     const [, owner, repo, branch = 'HEAD'] = input.trim().match(/^(?:https?:\/\/)?(?:www\.)?(?:github\.com\/)?([\w-]+)\/([\w.-]+?)(?:\.git)?(?:\/tree\/([^\s?#]+?))?\/?(?:[?#].*)?$/i) ?? [];
@@ -26,18 +27,28 @@
     const encoded = (path) => path.split('/').map(encodeURIComponent).join('/');
     const { tree, truncated } = await (await ask(`${API}${owner}/${repo}/git/trees/${encodeURIComponent(branch)}?recursive=1`)).json();
     let left = MAX_FILES;
-    const files = tree.filter((item) => item.type === 'blob').map(({ path, size, mode }) => {
+    // Files near the top matter most, so they get the limited number of requests first.
+    const blobs = tree.filter((item) => item.type === 'blob').sort((a, b) => a.path.split('/').length - b.path.split('/').length);
+    const files = blobs.map(({ path, size, mode }) => {
       const wanted = W.matchRules(path).length > 0 || W.isAgentFile(path);
       const allowed = wanted && left-- > 0;
       return {
         path, size, namesOnly: !allowed,
         read: async () => {
-          if (!allowed) throw new Error(`only the first ${MAX_FILES} matching files are requested from GitHub`);
+          if (!allowed) throw new Error(`at most ${MAX_FILES} files are requested from GitHub`);
           if (mode === '120000') throw new Error('it is a link to another file');
           return new Uint8Array(await (await ask(`${RAW}${owner}/${repo}/${encoded(branch)}/${encoded(path)}`)).arrayBuffer());
         },
       };
     });
+    const wanted = files.filter((file) => !file.namesOnly && file.size <= W.limits.configBytes);
+    for (let i = 0; i < wanted.length; i += AT_ONCE) {
+      await Promise.all(wanted.slice(i, i + AT_ONCE).map(async (file) => {
+        const answer = file.read();
+        file.read = () => answer;
+        await answer.catch(() => {}); // The scan reads it again and reports the reason.
+      }));
+    }
     const notes = ['Hidden text in most files. From GitHub, only files that hold commands and files that AI agents read are requested.'];
     if (truncated) notes.push('Part of the file list. The repository is so large that GitHub cut the list short.');
     const modules = tree.filter((item) => item.type === 'commit').length;
