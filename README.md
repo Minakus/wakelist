@@ -12,14 +12,15 @@ Download this repository and double-click `index.html`. There is nothing to inst
 
 Then drop a ZIP on the page, press **Choose a folder**, or press **Try the sample project**. In the sample, every command is `echo demo`.
 
-Prefer a terminal? With Node 22.2 or newer:
+Prefer a terminal? With Node 22.2 or newer, give it a folder or a ZIP. This is the sample, cut short at the dots:
 
 ```sh
-node cli.js path/to/project-or.zip
+node cli.js examples/demo-repo.zip
 ```
 
 ```
-Found 3 commands that can start by themselves: 1 when you open it, 1 when you install or build, 1 when you commit.
+demo-repo.zip
+Found 3 commands that can start by themselves: 1 when you open it, 1 when you install or build, 1 when you commit or use git.
 
 WHEN YOU OPEN IT
 
@@ -31,11 +32,19 @@ WHEN YOU OPEN IT
     before VS Code first asks whether you trust the folder. ...
 ```
 
-`--json` prints the same result for scripts. The exit code is 0 when nothing was found, 1 when something was found, and 2 when the check could not run.
+`--json` prints the same result for scripts. `unread` in it lists the files that could not be fully checked.
+
+| Exit code | Meaning |
+| --- | --- |
+| 0 | Nothing was found, and every file the check needed was read |
+| 1 | Something was found |
+| 2 | The check could not run, or it found nothing but a file could not be fully checked |
 
 ## Before you even download it
 
 Type a public GitHub address in the box at the bottom of the page. Wakelist asks GitHub for the file list and then for the few files that can hold commands. You need no account. GitHub allows about 60 lookups an hour.
+
+The address of a folder or file works too, and the whole branch it belongs to is checked. Pull requests, commits and other pages are refused, because they can hold different code than the main branch.
 
 This is the only part of the page that uses the internet, and only after you press the button. The page's own security policy limits it to two GitHub addresses.
 
@@ -52,7 +61,7 @@ Each finding shows the full command, the file and line, when it runs, what has t
 
 ## How it works
 
-- Git settings are followed the way git does it: `.git/config`, `config.worktree`, included files, a `.git` file that points to another folder, and git folders under another name. A setting that git's documentation does not list goes to "Could not check". Where a plain command can start the program, the tests let real git run a harmless `echo` and then look for it in the report.
+- Git settings are followed the way git does it: `.git/config`, `config.worktree`, included files, a `.git` file that points to another folder, and git folders under another name. When `core.hooksPath` sends git to another folder, the hooks git skips are still listed, and they say so. A setting that git's documentation does not list goes to "Could not check". Where a plain command can start the program, the tests let real git run a harmless `echo` and then look for it in the report.
 - It only reads text. It does not run, install, unpack to disk or follow links.
 - A ZIP is read in memory: the file list first, then the files that are needed. Password protected, damaged and oversized ZIPs get a clear message. A file that unpacks to more than it promised is stopped.
 - Comments and trailing commas in JSON, odd letter case in file names, and commands pushed out of view with hundreds of spaces do not hide a finding. Invisible characters are written out, like `⟨U+202E⟩`.
@@ -67,7 +76,9 @@ Please read these. The result is a list of what was found, never a verdict on th
 - **It does not look at your dependencies.** An installed package can have its own install script.
 - **It knows a fixed list of tools.** "Not found" means "not in the places this tool knows". Editor extensions, editor settings that name a program, Makefiles, notebooks and the project's own code are outside it.
 - **Git aliases** are shown only when they start a shell command or begin with an option. The pager and `git send-email` settings come from the documentation and were not tried with git.
-- **Things it could not read are listed** under "Could not check". Look at that part too.
+- **Things it could not read are listed** under "Could not check". Look at that part too. When a file that can hold commands is among them, the headline says so, and a step with nothing found shows a question mark. This happens with files packed in a rare way (bzip2, LZMA), broken JSON, links, and git settings that git's documentation does not list, such as those that GitHub CLI and Git LFS write.
+- **Text files over 1 MB** are not searched for hidden text. They are listed, but they do not change the headline or the exit code.
+- **A ZIP with 65,535 files or more, or over 4 GB,** is refused. Unpack it and choose the folder.
 - A dropped folder cannot be read in Chrome when the page is opened from disk. The **Choose a folder** button works. When the page comes from a web server, dropping works too.
 - The page was tried in Chrome on Windows only. It needs `DecompressionStream`, which current Firefox and Safari list as supported.
 - A ZIP built to look different to different unpacking programs can still mislead. Double names and disagreeing names are reported.

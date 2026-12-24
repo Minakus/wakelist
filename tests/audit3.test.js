@@ -86,6 +86,13 @@ test('the command refuses what it does not understand', (t) => {
   assert.strictEqual(cli('--json', '--', zip).status, 0);
 });
 
+test('the terminal example in the README is what the command prints', () => {
+  const root = path.join(__dirname, '..');
+  const [, target, block] = fs.readFileSync(path.join(root, 'README.md'), 'utf8').match(/```sh\nnode cli\.js (examples\/\S+)\n```\n\n```\n([^]*?)\n```/);
+  const pattern = block.split('...').map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[^]*?');
+  assert.match(cli(path.join(root, target)).stdout, new RegExp(`^${pattern}`));
+});
+
 const gates = async (tree) => Object.fromEntries((await scan({ '.git/HEAD': 'x', '.git/hooks/pre-commit': 'echo old', ...tree })).findings.map((f) => [f.command, /^Git skips this hook/.test(f.gate)]));
 
 test('hooks that git skips because of core.hooksPath say so', async () => {
