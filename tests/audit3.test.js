@@ -45,8 +45,10 @@ test('a folder or file list that was only partly read is said first, and nothing
   fs.mkdirSync(path.join(dir, 'work'));
   fs.writeFileSync(path.join(dir, 'a.txt'), 'x');
   const real = fs.readdirSync;
-  t.mock.method(fs, 'readdirSync', (at, ...rest) => { if (path.basename(at) === 'work') throw Object.assign(new Error('no'), { code: 'EACCES' }); return real(at, ...rest); });
+  const blocked = t.mock.method(fs, 'readdirSync', (at, ...rest) => { if (path.basename(at) === 'work') throw Object.assign(new Error('no'), { code: 'EACCES' }); return real(at, ...rest); });
   const { files, ...rest } = openFolder(dir);
+  // Undo now, not after the test: the clean-up hook runs first, and rmSync in Node 22 reads folders with Buffer paths.
+  blocked.mock.restore();
   const report = await Wakelist.scan(files, rest);
   assert.match(Wakelist.summary(report), /^Part of the project could not be read\. In the rest, no command/);
   assert.deepStrictEqual(report.notFound, []);
