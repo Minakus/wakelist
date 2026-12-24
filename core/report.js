@@ -3,13 +3,18 @@
 (function (W) {
   const things = (n) => (n === 1 ? '1 command' : `${n} commands`);
 
-  W.summary = ({ findings }) => {
+  // Which steps lack a full answer, because a file they need was not read in full.
+  W.isUnsure = ({ partial, unread }, lane) => partial || unread.some(({ lanes }) => lanes.includes(lane));
+
+  W.summary = ({ findings, partial, unread }) => {
     const count = (lane) => findings.filter((f) => f.lane === lane).length;
     const parts = [['open', 'when you open it'], ['install', 'when you install or build'], ['commit', 'when you commit or use git']]
       .filter(([lane]) => count(lane)).map(([lane, words]) => `${count(lane)} ${words}`);
     const total = findings.length - count('text');
     const hidden = count('text') ? ` Hidden text found in ${count('text')} place${count('text') > 1 ? 's' : ''}.` : '';
-    if (total) return `Found ${things(total)} that can start by ${total === 1 ? 'itself' : 'themselves'}: ${parts.join(', ')}.${hidden}`;
+    const gap = [partial && 'Part of the project could not be read.', unread.length && `${unread.length} file${unread.length > 1 ? 's' : ''} could not be fully checked.`].filter(Boolean).join(' ');
+    if (total) return `Found ${things(total)} that can start by ${total === 1 ? 'itself' : 'themselves'}: ${parts.join(', ')}.${hidden}${gap && ` ${gap}`}`;
+    if (gap) return `${gap} In the rest, no command was found that starts by itself.${hidden}`;
     return `Found no command that starts by itself in the places this tool knows.${hidden}`;
   };
 

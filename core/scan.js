@@ -3,6 +3,7 @@
 (function (W) {
   const MB = 1024 * 1024;
   const BATCH = 64;
+  W.NOT_FOLLOWED = 'it is a link to somewhere else, and links are not followed';
   W.limits = { configBytes: 2 * MB, textBytes: 1 * MB, allTextBytes: 100 * MB };
   W.LANES = {
     open: { title: 'When you open it', about: 'Editor tasks, AI agent hooks and servers, dev containers, direnv, git status.', empty: 'No command found that starts when you open the folder.' },
@@ -15,11 +16,13 @@
   const NOT_TEXT = /\.(png|jpe?g|gif|webp|avif|ico|bmp|tiff?|psd|mp[34]|m4a|wav|ogg|flac|mov|avi|mkv|webm|pdf|docx?|xlsx?|pptx?|woff2?|ttf|otf|eot|exe|dll|so|dylib|a|o|obj|lib|class|pyc|wasm|node|bin|dat|db|sqlite3?|pack|idx|npy|npz|pt|onnx)$/i;
 
   // links: paths that were not followed. partial: the loader knows that files are missing.
+  // The result's unread: files a rule needed but could not read in full, with the steps they matter for.
   W.scan = async function scan(files, { notes = [], links = [], partial = false, onProgress = () => {} } = {}) {
     const findings = [];
     const unchecked = [...notes];
     const troubled = new Set();
     const problems = new Map();
+    const unread = new Map();
     const texts = new Map();
     const open = (file) => {
       if (!texts.has(file)) {
@@ -32,15 +35,17 @@
     };
     const byPath = new Map(files.map((file) => [file.path.toLowerCase(), file]));
     const near = {
-      open,
+      open, links,
       file: (path) => byPath.get(path.toLowerCase()),
       inside: (folder) => files.filter(({ path }) => path.slice(0, Math.max(0, path.lastIndexOf('/'))).toLowerCase() === folder.toLowerCase()),
     };
+    const miss = (path, lane) => unread.set(path, (unread.get(path) ?? new Set()).add(lane));
     const blame = (rule, path, message) => {
       troubled.add(rule.id);
+      miss(path, rule.lane);
       problems.set(message, (problems.get(message) ?? new Set()).add(path));
     };
-    for (const link of links) for (const rule of W.rulesBehind(link)) blame(rule, link, 'it is a link to somewhere else, and links are not followed');
+    for (const link of links) for (const rule of W.rulesBehind(link)) blame(rule, link, W.NOT_FOLLOWED);
     if (partial) for (const rule of W.rules) troubled.add(rule.id);
 
     const add = (rule, file, root, hit) => {
@@ -52,7 +57,7 @@
         when: hit.when ?? (events && Object.hasOwn(events, key) ? events[key] : rule.when.replace('{0}', () => key)),
         command: hit.command, path: hit.path ?? file.path, line: hit.line, folder: root.slice(0, -1),
         note: [hit.note, root && `Applies when you use the subfolder ${root.slice(0, -1)}.`].filter(Boolean).join(' '),
-        gate: rule.gate, why: rule.why, doc: rule.doc,
+        gate: hit.gate ?? rule.gate, why: rule.why, doc: rule.doc,
       });
     };
 
@@ -78,7 +83,7 @@
       const [first, ...others] = paths;
       unchecked.push(`${first}${others.length ? ` and ${others.length} more file(s)` : ''}: ${message}.`);
     }
-    await searchText(files, { add, open, unchecked, troubled, onProgress });
+    await searchText(files, { add, open, unchecked, troubled, miss, onProgress });
     noteGaps(files, unchecked, troubled, hasGit);
 
     const order = [...Object.keys(W.LANES), 'text'];
@@ -87,10 +92,10 @@
     findings.sort((a, b) => order.indexOf(a.lane) - order.indexOf(b.lane) || depth(a) - depth(b) || rank(a) - rank(b));
     const found = new Set(findings.map((f) => f.rule));
     const notFound = W.rules.filter((r) => !found.has(r.id) && !troubled.has(r.id)).map((r) => ({ title: r.title, files: r.files }));
-    return { files: files.length, findings, unchecked, notFound };
+    return { files: files.length, findings, partial, unread: [...unread].map(([path, lanes]) => ({ path, lanes: [...lanes] })), unchecked, notFound };
   };
 
-  async function searchText(files, { add, open, unchecked, troubled, onProgress }) {
+  async function searchText(files, { add, open, unchecked, troubled, miss, onProgress }) {
     let budget = W.limits.allTextBytes;
     let tooLarge = 0;
     let overBudget = 0;
@@ -110,7 +115,7 @@
         await Promise.allSettled(chosen.slice(i, i + BATCH).map(open));
       }
       let text;
-      try { text = await open(file); } catch { unread++; continue; }
+      try { text = await open(file); } catch { unread++; miss(file.path, 'text'); continue; }
       if (text.includes('\0') && !W.isAgentFile(file.path)) { binary++; continue; }
       for (const rule of rules) {
         const hit = W.findHidden(text, rule.chars);

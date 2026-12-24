@@ -28,6 +28,7 @@
   async function fromFolder(top) {
     const files = [];
     const notes = [];
+    let partial = false;
     const walk = async (folder, prefix) => {
       const reader = folder.createReader();
       for (;;) {
@@ -41,7 +42,7 @@
             return;
           }
           if (files.length >= MAX_FILES) throw new Error(`The folder holds more than ${MAX_FILES} files. Choose a smaller one.`);
-          try { files.push(wrap(path, await new Promise((resolve, reject) => entry.file(resolve, reject)))); } catch { notes.push(`${path}: the browser could not read it.`); }
+          try { files.push(wrap(path, await new Promise((resolve, reject) => entry.file(resolve, reject)))); } catch { partial = true; notes.push(`${path}: the browser could not read it.`); }
         }));
       }
     };
@@ -51,6 +52,6 @@
       throw error;
     }
     if (!files.length && !notes.length) throw new Error('That folder has no files in it.');
-    return { name: top.name, files, notes };
+    return { name: top.name, files, partial, notes };
   }
 })(globalThis.Wakelist ??= {});

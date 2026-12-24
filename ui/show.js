@@ -34,11 +34,14 @@
   W.showLanes = (report) => {
     const lanes = Object.entries(W.LANES).map(([id, { title, about, empty }]) => {
       const found = report?.findings.filter((f) => f.lane === id) ?? [];
+      const unsure = Boolean(report && W.isUnsure(report, id));
       const sun = document.querySelector(`.suns [data-lane="${id}"]`);
       sun.classList.toggle('up', found.length > 0);
-      sun.textContent = found.length || '';
+      sun.classList.toggle('unsure', unsure);
+      sun.textContent = found.length || (unsure ? '?' : '');
       const lane = el('section', found.length ? 'lane awake' : 'lane', el('h2', '', title), ...found.map(finding));
-      if (!found.length) lane.append(el('p', 'quiet', report ? empty : about));
+      if (unsure) lane.append(el('p', 'note', 'Not fully checked. The reason is under "Could not check" below.'));
+      else if (!found.length) lane.append(el('p', 'quiet', report ? empty : about));
       return lane;
     });
     document.getElementById('lanes').replaceChildren(...lanes);

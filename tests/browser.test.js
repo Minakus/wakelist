@@ -8,6 +8,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { findChrome, openPage } = require('../tools/chrome.js');
+const { makeZip } = require('./helpers.js');
 
 const ROOT = path.join(__dirname, '..');
 const SAMPLE = path.join(ROOT, 'examples/demo-repo.zip');
@@ -25,7 +26,18 @@ test('opened from disk: a dropped ZIP fills the three steps, a dropped folder is
   assert.strictEqual(await page.evaluate(commands), '[["echo demo"],["echo demo"],["echo demo"]]');
   await page.drop([path.join(ROOT, 'core')]);
   await page.until('document.getElementById("status").textContent.includes("Choose a folder")');
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'wakelist-unread-'));
+  t.after(() => fs.rmSync(folder, { recursive: true, force: true }));
+  const unread = path.join(folder, 'bzip2.zip');
+  fs.writeFileSync(unread, makeZip([['package.json', '{"scripts":{"postinstall":"echo demo"}}']], (h) => { h.method = 12; }));
+  await page.drop([unread]);
+  await page.until(answered);
+  assert.match(await page.evaluate('document.getElementById("summary").textContent'), /^1 file could not be fully checked/);
+  assert.strictEqual(await page.evaluate('[...document.querySelectorAll(".suns i")].map((sun) => sun.textContent).join()'), ',?,?');
+  assert.match(await page.evaluate('document.getElementById("lanes").innerText'), /No command found that starts when you open[^]*Not fully checked[^]*Not fully checked/);
+
   await page.evaluate('document.getElementById("sample").click()');
+  await page.until('document.getElementById("project").textContent.startsWith("Sample")');
   await page.until(answered);
   assert.deepStrictEqual(problems(page), []);
 });
