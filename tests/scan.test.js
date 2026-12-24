@@ -103,9 +103,9 @@ test('reports show padding and control characters, and cannot be broken out of',
 
 test('GitHub addresses are understood and anything else is refused', () => {
   for (const input of ['a/b', 'github.com/a/b', 'https://github.com/a/b.git', 'https://github.com/a/b/?tab=readme']) {
-    assert.deepStrictEqual(Wakelist.parseRepo(input), { owner: 'a', repo: 'b', branch: 'HEAD' });
+    assert.deepStrictEqual(Wakelist.parseRepo(input), { owner: 'a', repo: 'b', branches: ['HEAD'] });
   }
-  assert.strictEqual(Wakelist.parseRepo('https://github.com/a/b/tree/dev/x').branch, 'dev/x');
+  assert.deepStrictEqual(Wakelist.parseRepo('https://github.com/a/b/tree/dev/x').branches, ['dev', 'dev/x']);
   for (const input of ['', 'a', 'https://example.test/a/b', 'a/b/c']) assert.throws(() => Wakelist.parseRepo(input), /does not look like/);
 });
 

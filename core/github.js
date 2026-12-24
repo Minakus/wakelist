@@ -7,14 +7,27 @@
   const AT_ONCE = 12;
 
   W.parseRepo = (input) => {
-    const [, owner, repo, branch = 'HEAD'] = input.trim().match(/^(?:https?:\/\/)?(?:www\.)?(?:github\.com\/)?([\w-]+)\/([\w.-]+?)(?:\.git)?(?:\/tree\/([^\s?#]+?))?\/?(?:[?#].*)?$/i) ?? [];
-    if (!owner) throw new Error('That does not look like a GitHub address. Use github.com/owner/repo or owner/repo.');
-    return { owner, repo, branch };
+    const address = input.trim();
+    const [, owner, repo, rest] = address.match(/^(?:(?:https?:\/\/)?(?:www\.)?github\.com\/|(?:ssh:\/\/)?git@github\.com[:/])?([\w-]+)\/([\w.-]+?)(?:\.git)?(?:\/(?:tree|blob)\/([^\s?#]+?))?\/*(?:[?#].*)?$/i) ?? [];
+    if (owner) {
+      if (!rest) return { owner, repo, branches: ['HEAD'] };
+      // A branch name can hold slashes, so where it ends and the folder begins is not visible: main, then main/img, and so on.
+      try {
+        const steps = rest.split('/').map(decodeURIComponent);
+        return { owner, repo, branches: steps.map((_, i) => steps.slice(0, i + 1).join('/')) };
+      } catch { /* Not a real address: a % without a character behind it. */ }
+    }
+    // A pull request or a commit holds other code than the main branch, so it must not be answered with the main branch.
+    const page = address.match(/^(?:https?:\/\/)?(?:www\.)?github\.com\/([\w-]+\/[\w.-]+)\/(?!tree\/|blob\/)/i)?.[1];
+    if (page) throw new Error(`That is the address of one page of ${page}. This tool looks at a whole branch. Use github.com/${page} or github.com/${page}/tree/branch-name.`);
+    throw new Error('That does not look like a GitHub address. Use github.com/owner/repo or owner/repo.');
   };
 
-  const ask = async (url) => {
+  // mayMiss: answer a 404 with null, because there is another name to try.
+  const ask = async (url, mayMiss = false) => {
     let answer;
     try { answer = await fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer' }); } catch { throw new Error('GitHub could not be reached. Check your connection.'); }
+    if (answer.status === 404 && mayMiss) return null;
     if (answer.status === 404) throw new Error('GitHub has no public repository or branch at that address.');
     if (answer.status === 409) throw new Error('This repository is empty.');
     if (answer.status === 403 || answer.status === 429) throw new Error('GitHub allows about 60 of these requests an hour from one address, and they are used up. Try later, or download the ZIP and drop it here.');
@@ -23,9 +36,15 @@
   };
 
   W.openGitHub = async function openGitHub(input) {
-    const { owner, repo, branch } = W.parseRepo(input);
+    const { owner, repo, branches } = W.parseRepo(input);
     const encoded = (path) => path.split('/').map(encodeURIComponent).join('/');
-    const { tree, truncated } = await (await ask(`${API}${owner}/${repo}/git/trees/${encodeURIComponent(branch)}?recursive=1`)).json();
+    let branch;
+    let answer;
+    for (branch of branches) {
+      answer = await ask(`${API}${owner}/${repo}/git/trees/${encodeURIComponent(branch)}?recursive=1`, branch !== branches.at(-1));
+      if (answer) break;
+    }
+    const { tree, truncated } = await answer.json();
     let left = MAX_FILES;
     // Files near the top matter most, so they get the limited number of requests first.
     const blobs = tree.filter((item) => item.type === 'blob').sort((a, b) => a.path.split('/').length - b.path.split('/').length);
@@ -51,6 +70,7 @@
       }));
     }
     const notes = ['Hidden text in most files. From GitHub, only files that hold commands and files that AI agents read are requested.'];
+    if (branch !== 'HEAD') notes.push(`Branches other than "${branch}".`);
     if (truncated) notes.push('Part of the file list. The repository is so large that GitHub cut the list short.');
     const modules = tree.filter((item) => item.type === 'commit').length;
     if (modules) notes.push(`${modules} submodule(s), which are separate repositories.`);

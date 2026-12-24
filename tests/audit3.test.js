@@ -113,3 +113,26 @@ test('a hook is not called skipped when that is not certain', async () => {
   assert.match(findings[0].note, /sends git to "two"\. Loaded by \.git\/config, line 2, if a condition is met\. If that is another folder, git skips this hook\.$/);
   assert.match(findings[1].note, /^Chosen by core\.hooksPath in \.git\/x, line 2\. Loaded by .* if a condition is met\.$/);
 });
+
+test('GitHub addresses of folders and files lead to the branch, other pages are explained', async (t) => {
+  assert.deepStrictEqual(Wakelist.parseRepo('git@github.com:a/b.git'), { owner: 'a', repo: 'b', branches: ['HEAD'] });
+  for (const input of ['https://github.com/a/b/issues/3', 'github.com/a/b/pull/7/files', 'https://github.com/a/b/commit/0123']) assert.throws(() => Wakelist.parseRepo(input), /one page of a\/b.*github\.com\/a\/b/);
+  assert.throws(() => Wakelist.parseRepo('https://github.com/a/b/tree/%E0%A4%A'), /does not look like/);
+  const asked = [];
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    asked.push(url);
+    const branch = decodeURIComponent(url.match(/trees\/([^?]+)/)?.[1] ?? '');
+    if (url.startsWith('https://raw.')) return new Response(PACKAGE);
+    if (!['main', 'feature/x', 'tür#1', 'HEAD'].includes(branch)) return new Response('', { status: 404 });
+    return Response.json({ tree: [{ type: 'blob', mode: '100644', path: 'package.json', size: PACKAGE.length }] });
+  });
+  for (const [address, branch] of Object.entries({ 'tree/main': 'main', 'tree/main/img': 'main', 'blob/main/src/a%20b.js#L3': 'main', 'tree/feature/x': 'feature/x', 'tree/feature/x/docs/': 'feature/x', 'tree/t%C3%BCr%231': 'tür#1' })) {
+    asked.length = 0;
+    const { files, ...rest } = await Wakelist.openGitHub(`https://github.com/a/b/${address}`);
+    const report = await Wakelist.scan(files, rest);
+    assert.strictEqual(report.findings.length, 1, address);
+    assert.ok(report.unchecked.some((u) => u === `Branches other than "${branch}".`), address);
+    assert.ok(asked.at(-1).endsWith(`/a/b/${branch.split('/').map(encodeURIComponent).join('/')}/package.json`), asked.at(-1));
+  }
+  await assert.rejects(Wakelist.openGitHub('https://github.com/a/b/tree/gone/x'), /no public repository or branch/);
+});
