@@ -81,6 +81,8 @@ test('the command line reads folders with spaces, skips links and sets its exit 
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'wakelist test ü '));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const run = (...args) => spawnSync(process.execPath, [path.join(__dirname, '../cli.js'), ...args], { encoding: 'utf8' });
+  assert.strictEqual(run(root).status, 2);
+  fs.writeFileSync(path.join(root, 'a.txt'), 'x');
   assert.strictEqual(run(root).status, 0);
   fs.writeFileSync(path.join(root, 'package.json'), PACKAGE);
   fs.symlinkSync(root, path.join(root, 'loop'), 'junction');

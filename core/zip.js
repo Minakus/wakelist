@@ -67,6 +67,7 @@
     }
     // The list goes on after the promised number of files, so some would be missed.
     if (at !== list.byteLength) throw new Error(BROKEN);
+    if (!files.length && !links.length) throw new Error('This ZIP has no files in it.');
     if (files.length && files.every((f) => f.locked)) throw new Error(ENCRYPTED);
 
     const notes = [];

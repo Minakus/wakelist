@@ -26,6 +26,9 @@ test('opened from disk: a dropped ZIP fills the three steps, a dropped folder is
   assert.strictEqual(await page.evaluate(commands), '[["echo demo"],["echo demo"],["echo demo"]]');
   await page.drop([path.join(ROOT, 'core')]);
   await page.until('document.getElementById("status").textContent.includes("Choose a folder")');
+  await page.drop([SAMPLE, SAMPLE]);
+  await page.until('document.getElementById("status").textContent.includes("one folder or ZIP at a time")');
+
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'wakelist-unread-'));
   t.after(() => fs.rmSync(folder, { recursive: true, force: true }));
   const unread = path.join(folder, 'bzip2.zip');

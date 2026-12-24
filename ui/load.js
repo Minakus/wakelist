@@ -19,7 +19,8 @@
   // Call this inside the drop event: the browser forgets the items right after it.
   W.fromDrop = (transfer) => {
     const entry = [...transfer.items].map((item) => item.webkitGetAsEntry?.()).find(Boolean);
-    const [file] = transfer.files;
+    const [file, second] = transfer.files;
+    if (second) return Promise.reject(new Error('Drop one folder or ZIP at a time.'));
     if (entry?.isDirectory) return fromFolder(entry);
     if (file) return W.fromZip(file);
     return Promise.reject(new Error('That was not a file. Drop a ZIP or a folder.'));
