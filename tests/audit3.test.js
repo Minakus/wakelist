@@ -27,6 +27,7 @@ test('a file with commands that cannot be read changes the headline', async () =
     'a program that writes settings': await scan({ 'husky.config.js': 'module.exports = {}' }),
     'a link': await scan({ 'a.txt': 'x' }, { links: ['.vscode'] }),
     'git settings from outside': await scan({ '.git/config': '[include]\npath = /etc/x\n' }),
+    'a linked hook in a moved folder': await scan({ '.git/config': '[core]\nhooksPath = tools\n', 'tools/pre-commit': '# nothing' }, { links: ['tools/pre-push'] }),
   };
   for (const [name, report] of Object.entries(cases)) {
     assert.deepStrictEqual(report.findings, [], name);
@@ -83,4 +84,32 @@ test('the command refuses what it does not understand', (t) => {
     assert.match(cli(...args).stdout, /^Usage/);
   }
   assert.strictEqual(cli('--json', '--', zip).status, 0);
+});
+
+const gates = async (tree) => Object.fromEntries((await scan({ '.git/HEAD': 'x', '.git/hooks/pre-commit': 'echo old', ...tree })).findings.map((f) => [f.command, /^Git skips this hook/.test(f.gate)]));
+
+test('hooks that git skips because of core.hooksPath say so', async () => {
+  const hooks = { 'one/pre-commit': 'echo one', 'two/pre-commit': 'echo two' };
+  const set = (...values) => ({ ...hooks, '.git/config': `[core]\n${values.map((v) => `hooksPath = ${v}\n`).join('')}` });
+  assert.deepStrictEqual(await gates(hooks), { 'echo old': false });
+  assert.deepStrictEqual(await gates(set('one')), { 'echo old': true, 'echo one': false });
+  assert.deepStrictEqual(await gates(set('one', 'two')), { 'echo old': true, 'echo one': true, 'echo two': false });
+  assert.deepStrictEqual(await gates(set('one', '.git/hooks')), { 'echo old': false, 'echo one': true });
+  assert.deepStrictEqual(await gates({ ...set('one'), '.git/x': '[core]\nhooksPath = two\n', '.git/config': '[include]\npath = x\n' }), { 'echo old': true, 'echo two': false });
+  const { findings } = await scan({ '.git/hooks/pre-commit': 'echo old', ...set('one') });
+  assert.match(findings[0].note, /core\.hooksPath in \.git\/config, line 2, sends git to "one", so git skips this hook\.$/);
+});
+
+test('a hook is not called skipped when that is not certain', async () => {
+  const two = { 'two/pre-commit': 'echo two' };
+  const moved = '[core]\nhooksPath = two\n';
+  assert.strictEqual((await gates({ ...two, '.git/x': moved, '.git/config': '[includeIf "gitdir:/x/"]\npath = x\n' }))['echo old'], false);
+  assert.strictEqual((await gates({ ...two, '.git/y': moved, '.git/x': '[include]\npath = y\n', '.git/config': '[includeIf "gitdir:/x/"]\npath = x\n' }))['echo old'], false);
+  assert.strictEqual((await gates({ ...two, '.git/config': '', '.git/config.worktree': moved }))['echo old'], false);
+  // An absolute path or a link can lead back to .git/hooks.
+  for (const value of ['C:/p/.git/hooks', '/p/.git/hooks', 'link', '']) assert.deepStrictEqual(await gates({ 'pre-push': 'echo no', '.git/config': `[core]\nhooksPath = ${value}\n` }), { 'echo old': false }, value);
+  assert.strictEqual((await gates({ 'one/pre-commit': 'echo one', '.git/config': '[core]\nhooksPath = one\nhooksPath = /p/.git/hooks\n' }))['echo old'], false);
+  const { findings } = await scan({ ...two, '.git/hooks/pre-commit': 'echo old', '.git/x': moved, '.git/config': '[includeIf "gitdir:/x/"]\npath = x\n' });
+  assert.match(findings[0].note, /sends git to "two"\. Loaded by \.git\/config, line 2, if a condition is met\. If that is another folder, git skips this hook\.$/);
+  assert.match(findings[1].note, /^Chosen by core\.hooksPath in \.git\/x, line 2\. Loaded by .* if a condition is met\.$/);
 });

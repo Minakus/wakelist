@@ -74,13 +74,14 @@
       } catch (error) { trouble(path, error.message); }
     }
 
-    const readHooks = async (folder, rule, root, note, line) => {
+    const readHooks = async (folder, rule, root, more) => {
       let stubs = 0;
+      for (const link of near.links) if (parent(link).toLowerCase() === folder.toLowerCase() && W.gitEvent(base(link))) blame(rule, link, W.NOT_FOLLOWED);
       const hooks = near.inside(folder).filter((file) => W.gitEvent(base(file.path)));
       for (const file of hooks) {
         try {
           for (const hit of W.readers.script(await near.open(file), rule)) {
-            if (line && HUSKY_STUB.test(hit.command)) stubs++; else add(rule, file, root, { ...hit, keys: [base(file.path)], note });
+            if (rule === movedRule && HUSKY_STUB.test(hit.command)) stubs++; else add(rule, file, root, { ...hit, ...more, keys: [base(file.path)] });
           }
         } catch (error) { trouble(file.path, error.message); }
       }
@@ -88,23 +89,30 @@
       // Husky fills a folder with one identical file per git event. Each only starts the file "h" beside it.
       const shared = near.file(join(folder, 'h'));
       if (!shared) return false;
-      for (const hit of W.readers.script(await near.open(shared), rule)) add(rule, shared, root, { ...hit, note: `${stubs} git hooks all start this one file. Husky writes it to start the hook of the same name in .husky. ${note}` });
+      for (const hit of W.readers.script(await near.open(shared), rule)) add(rule, shared, root, { ...hit, ...more, note: `${stubs} git hooks all start this one file. Husky writes it to start the hook of the same name in .husky. ${more.note}` });
       return true;
     };
 
-    const readSettings = async (path, seen = new Set(), note = '') => {
+    // maybe: only in force on a condition that cannot be seen here.
+    const readSettings = async (path, seen = new Set(), note = '', maybe = false) => {
       const file = near.file(path);
       if (!file || seen.has(path.toLowerCase())) return [];
       seen.add(path.toLowerCase());
       let settings;
-      try { settings = W.parseGitConfig(await near.open(file)).map((s) => ({ ...s, file, note })); } catch (error) { trouble(path, error.message); return []; }
+      try { settings = W.parseGitConfig(await near.open(file)).map((s) => ({ ...s, file, note, maybe })); } catch (error) { trouble(path, error.message); return []; }
       const all = [];
       for (const setting of settings) {
         all.push(setting);
         if (!/^include(if)?$/.test(setting.section) || setting.name !== 'path') continue;
         const target = resolve(parent(path), setting.value);
-        if (target === null || !near.file(target)) trouble(path, `it loads more settings from "${setting.value}", which is not part of what you gave`);
-        else all.push(...await readSettings(target, seen, `Loaded by ${path}, line ${setting.line}${setting.section === 'includeif' ? ', if a condition is met' : ''}.`));
+        if (target === null || !near.file(target)) {
+          setting.lost = true;
+          trouble(path, `it loads more settings from "${setting.value}", which is not part of what you gave`);
+        }
+        else {
+          const onCondition = setting.section === 'includeif';
+          all.push(...await readSettings(target, seen, `Loaded by ${path}, line ${setting.line}${onCondition ? ', if a condition is met' : ''}.`, maybe || onCondition));
+        }
       }
       return all;
     };
@@ -118,18 +126,15 @@
       const root = usual ? `${usual}/` : '';
       const common = near.file(join(folder, 'commondir'));
       if (common) { try { visit(common.path, (await near.open(common)).trim(), given); } catch (error) { trouble(common.path, error.message); } }
-      await readHooks(join(folder, 'hooks'), hookRule, root, '');
       const settings = [
         ...await readSettings(join(folder, 'config')),
-        ...await readSettings(join(folder, 'config.worktree'), new Set(), 'Git reads this file when extensions.worktreeConfig is on.'),
+        ...await readSettings(join(folder, 'config.worktree'), new Set(), 'Git reads this file when extensions.worktreeConfig is on.', true),
       ];
       const moved = settings.findLast((s) => s.section === 'core' && s.name === 'worktree');
       if (moved) home = resolve(folder, moved.value) ?? home;
-      for (const { section, sub, name, value, file, line } of settings) {
-        if (section !== 'core' || sub || name !== 'hookspath') continue;
-        const target = resolve(home, value);
-        const where = `Chosen by core.hooksPath in ${file.path}, line ${line}.`;
-        if (target === null || !await readHooks(target, movedRule, root, where, line)) trouble(file.path, `git takes its hooks from "${value}", and they were not all found there`);
+      for (const { at, off, gate, note, file, value } of W.hookPlaces(settings, join(folder, 'hooks'), (target) => resolve(home, target), isGiven)) {
+        const found = at !== null && await readHooks(at, file ? movedRule : hookRule, root, { gate, note });
+        if (file && !found && !off) trouble(file.path, `git takes its hooks from "${value}", and they were not all found there`);
       }
       const { hits, strangers } = W.gitPrograms(settings, rules);
       for (const { rule, file, ...hit } of hits) add(rule, file, root, hit);

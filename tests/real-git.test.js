@@ -110,3 +110,30 @@ for (const [name, spec] of Object.entries(CASES)) {
     assert.ok(!report.unchecked.some((u) => u.includes('no .git folder')));
   });
 }
+
+// [settings, other files, what the scan says about the hook in .git/hooks]. It may never be called skipped when git runs it.
+const HOOK_FOLDERS = {
+  'another folder': [section('core', 'hooksPath = one'), {}, 'skipped'],
+  'the last of two': [section('core', 'hooksPath = nowhere', 'hooksPath = one'), {}, 'skipped'],
+  'an included file': [section('include', 'path = more'), { '.git/more': section('core', 'hooksPath = one') }, 'skipped'],
+  'back to .git/hooks': [section('core', 'hooksPath = one', 'hooksPath = ./.git/hooks/'), {}, 'runs'],
+  'a folder that is missing': [section('core', 'hooksPath = nowhere'), {}, 'unsure'],
+  'an empty value': [section('core', 'hooksPath ='), {}, 'unsure'],
+  'a condition that is not met': [section('includeIf "gitdir:/nowhere/"', 'path = more'), { '.git/more': section('core', 'hooksPath = one') }, 'unsure'],
+  'config.worktree, switched off': ['', { '.git/config.worktree': section('core', 'hooksPath = one') }, 'unsure'],
+  'a full path back to .git/hooks': [(repo) => section('core', `hooksPath = "${repo.replaceAll('\\', '/')}/.git/hooks"`), {}, 'unsure'],
+  'a link back to .git/hooks': [section('core', 'hooksPath = link'), {}, 'unsure', (repo) => fs.symlinkSync(path.join(repo, '.git/hooks'), path.join(repo, 'link'), 'junction')],
+};
+for (const [name, [settings, files, expected, prepare]] of Object.entries(HOOK_FOLDERS)) {
+  test(`the scan and git agree on .git/hooks when core.hooksPath is ${name}`, { skip }, async (t) => {
+    const hook = (word) => `#!/bin/sh\necho ${word} >> ran.txt\n`;
+    const { repo, env } = makeRepo(t, ['', , { 'one/pre-commit': hook('one'), '.git/hooks/pre-commit': hook('own'), ...files }, prepare]);
+    fs.appendFileSync(path.join(repo, '.git/config'), typeof settings === 'string' ? settings : settings(repo));
+    const { files: list, ...rest } = openFolder(repo);
+    const { gate, note } = (await Wakelist.scan(list, rest)).findings.find((f) => f.path === '.git/hooks/pre-commit');
+    assert.strictEqual(/^Git skips/.test(gate) ? 'skipped' : note.includes('If that is another folder, git skips') ? 'unsure' : 'runs', expected);
+    spawnSync('git', ['commit', '--allow-empty', '-m', 'x'], { cwd: repo, env, encoding: 'utf8', timeout: 20000 });
+    const ran = fs.existsSync(path.join(repo, 'ran.txt')) && fs.readFileSync(path.join(repo, 'ran.txt'), 'utf8').includes('own');
+    if (expected !== 'unsure') assert.strictEqual(ran, expected === 'runs');
+  });
+}
