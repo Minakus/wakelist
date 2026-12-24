@@ -30,6 +30,14 @@ test('empty, cut, random and ZIP64 files get a clear message', async () => {
   await assert.rejects(open(large), /ZIP64/);
 });
 
+test('files of every size come out whole, wherever they lie in the ZIP', async () => {
+  const noise = (n) => Buffer.from(Array.from({ length: n }, (_, i) => (i * i * 31 + i * 7 + n) % 251));
+  const entries = [0, 1, 300, 65000, 65536, 65537, 200000, 5, ...Array.from({ length: 900 }, (_, i) => i)].map((n, i) => [`${i}.bin`, noise(n)]);
+  const { files } = await open(makeZip(entries));
+  const read = await Promise.all(files.toReversed().map(async (f) => Buffer.from(await f.read())));
+  read.reverse().forEach((bytes, i) => assert.ok(bytes.equals(entries[i][1]), entries[i][0]));
+});
+
 test('a password protected ZIP is refused, a partly protected one is reported', async () => {
   const lock = (h, name) => { if (name === 'package.json') h.flags |= 1; };
   await assert.rejects(open(makeZip([['package.json', PACKAGE]], lock)), /password protected/);

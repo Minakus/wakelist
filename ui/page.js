@@ -22,7 +22,10 @@
     $('status').textContent = wait;
     try {
       const { name, files, ...rest } = await loading;
+      let painted = 0;
       const onProgress = async (done, all) => {
+        if (performance.now() - painted < 100) return; // Every pause costs time, and a large ZIP has a thousand batches.
+        painted = performance.now();
         if (mine === turn) $('status').textContent = `Reading ${done} of ${all} text files`;
         await new Promise((resolve) => setTimeout(resolve));
       };

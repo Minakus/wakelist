@@ -2,11 +2,23 @@
 // Reads a ZIP without unpacking it: the file list first, then only the entries a rule asks for.
 (function (W) {
   const MB = 1024 * 1024;
-  W.zipLimits = { entries: 100000, directoryBytes: 64 * MB, inflatedBytes: 300 * MB };
+  W.zipLimits = { directoryBytes: 64 * MB, inflatedBytes: 300 * MB };
   const ENCRYPTED = 'This ZIP is password protected, so its files could not be read. Unpack it yourself, then choose the folder. Do not open that folder in an editor yet.';
   const BROKEN = 'This ZIP is damaged or cut short. Try downloading it again.';
 
   const bytesOf = async (blob, from, to) => new DataView(await blob.slice(from, to).arrayBuffer());
+  // Small files lie side by side in a ZIP. One read for many of them is much faster in a browser.
+  const BLOCK = 64 * 1024;
+  const inBlocks = (blob) => {
+    let start = -1;
+    let block;
+    return async (from, to) => {
+      const first = from - (from % BLOCK);
+      if (to > first + BLOCK) return bytesOf(blob, from, to);
+      if (first !== start) { start = first; block = blob.slice(first, first + BLOCK).arrayBuffer(); }
+      return new DataView((await block).slice(from - first, to - first));
+    };
+  };
   const nameOf = (bytes) => {
     try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { return new TextDecoder('latin1').decode(bytes); }
   };
@@ -24,14 +36,15 @@
     const count = tail.getUint16(end + 10, true);
     const size = tail.getUint32(end + 12, true);
     const offset = tail.getUint32(end + 16, true);
-    if (count === 0xFFFF || size === 0xFFFFFFFF || offset === 0xFFFFFFFF) throw new Error('This is a very large ZIP (the ZIP64 kind), which this tool cannot read. Unpack it, then choose the folder.');
-    if (count > W.zipLimits.entries || size > W.zipLimits.directoryBytes) throw new Error(`This ZIP lists more than ${W.zipLimits.entries} files. Unpack it, then choose the folder.`);
+    if (count === 0xFFFF || size === 0xFFFFFFFF || offset === 0xFFFFFFFF) throw new Error('This is a very large ZIP (the ZIP64 kind, with 65,535 files or more, or over 4 GB), which this tool cannot read. Unpack it, then choose the folder.');
+    if (size > W.zipLimits.directoryBytes) throw new Error('The file list in this ZIP is larger than 64 MB. Unpack it, then choose the folder.');
     const shift = tailStart + end - size - offset; // Extra bytes in front, as in a self-extracting ZIP.
     if (shift < 0) throw new Error(BROKEN);
 
     const list = await bytesOf(blob, offset + shift, offset + shift + size);
     const files = [];
     const budget = { left: W.zipLimits.inflatedBytes };
+    const bytesAt = inBlocks(blob);
     const links = [];
     let climbs = 0;
     let at = 0;
@@ -50,7 +63,7 @@
       const path = cleanPath(slashed);
       if (/(^|\/)\.\.(\/|$)/.test(slashed)) climbs++;
       if (entry.isLink) links.push({ path });
-      else if (path && !slashed.endsWith('/') && !path.startsWith('__MACOSX/')) files.push({ path, size: entry.size, locked: Boolean(entry.flags & 1), read: () => readEntry(blob, entry, budget) });
+      else if (path && !slashed.endsWith('/') && !path.startsWith('__MACOSX/')) files.push({ path, size: entry.size, locked: Boolean(entry.flags & 1), read: () => readEntry(bytesAt, entry, budget) });
     }
     // The list goes on after the promised number of files, so some would be missed.
     if (at !== list.byteLength) throw new Error(BROKEN);
@@ -68,21 +81,23 @@
     return { files: all.filter((f) => f.read), links: all.filter((f) => !f.read).map((f) => f.path), notes };
   };
 
-  async function readEntry(blob, entry, budget) {
+  async function readEntry(bytesAt, entry, budget) {
     if (entry.flags & 1) throw new Error('it is password protected');
     if (entry.method !== 0 && entry.method !== 8) throw new Error(`it is packed in a way this tool cannot read (method ${entry.method})`);
     // One read for the header, the name and the data. The extra field is usually short.
-    let near = await bytesOf(blob, entry.header, entry.header + 30 + entry.nameLength + 256 + entry.packed);
+    let near = await bytesAt(entry.header, entry.header + 30 + entry.nameLength + 256 + entry.packed);
     const head = near;
     if (head.byteLength < 30 || head.getUint32(0, true) !== 0x04034b50) throw new Error('it is damaged inside the ZIP');
     const localLength = head.getUint16(26, true);
     const start = 30 + localLength + head.getUint16(28, true);
-    if (start + entry.packed > near.byteLength) near = await bytesOf(blob, entry.header, entry.header + start + entry.packed);
+    if (start + entry.packed > near.byteLength) near = await bytesAt(entry.header, entry.header + start + entry.packed);
     if (start + entry.packed > near.byteLength) throw new Error('it is damaged inside the ZIP');
     const localName = nameOf(new Uint8Array(near.buffer, 30, localLength));
     if (localName !== entry.rawName) throw new Error(`the ZIP gives it a second name, "${W.visible(localName)}"`);
-    const packed = new Blob([new Uint8Array(near.buffer, start, entry.packed)]);
-    const stream = entry.method === 8 ? packed.stream().pipeThrough(new DecompressionStream('deflate-raw')) : packed.stream();
+    const bytes = new Uint8Array(near.buffer, start, entry.packed);
+    // A Blob hands a large file over in pieces, so unpacking can be stopped early. For a small one it is only slow in Chrome.
+    const packed = entry.packed > BLOCK ? new Blob([bytes]).stream() : new Response(bytes).body;
+    const stream = entry.method === 8 ? packed.pipeThrough(new DecompressionStream('deflate-raw')) : packed;
 
     // Stop at the promised size, so a small file cannot unpack into gigabytes.
     const out = new Uint8Array(reserve(entry.size, budget));
