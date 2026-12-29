@@ -89,7 +89,9 @@
       // Husky fills a folder with one identical file per git event. Each only starts the file "h" beside it.
       const shared = near.file(join(folder, 'h'));
       if (!shared) return false;
-      for (const hit of W.readers.script(await near.open(shared), rule)) add(rule, shared, root, { ...hit, ...more, note: `${stubs} git hooks all start this one file. Husky writes it to start the hook of the same name in .husky. ${more.note}` });
+      try {
+        for (const hit of W.readers.script(await near.open(shared), rule)) add(rule, shared, root, { ...hit, ...more, note: `${stubs} git hooks all start this one file. Husky writes it to start the hook of the same name in .husky. ${more.note}` });
+      } catch (error) { trouble(shared.path, error.message); }
       return true;
     };
 

@@ -145,3 +145,15 @@ test('GitHub addresses of folders and files lead to the branch, other pages are 
   }
   await assert.rejects(Wakelist.openGitHub('https://github.com/a/b/tree/gone/x'), /no public repository or branch/);
 });
+
+test('a shared Husky file that cannot be read does not end the whole check', async () => {
+  const stub = '#!/usr/bin/env sh\n. "$(dirname "$0")/h"';
+  const report = await scan({
+    'package.json': PACKAGE,
+    '.git/config': '[core]\nhooksPath = .husky/_\n',
+    '.husky/_/pre-commit': stub,
+    '.husky/_/h': '# x\n' + ' '.repeat(3 * 1024 * 1024),
+  });
+  assert.deepStrictEqual(report.findings.map((f) => f.path), ['package.json']);
+  assert.deepStrictEqual(report.unread.map((u) => u.path), ['.husky/_/h']);
+});

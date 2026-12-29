@@ -7,6 +7,7 @@
 - Hooks that git skips because of `core.hooksPath` say so, checked against git itself. A link inside a moved hooks folder is reported
 - The command refuses unknown options, a second target, an empty folder and an empty ZIP, and `-h` shows the help. The page refuses two dropped items
 - GitHub addresses of a branch's folders and files work, and so do `git@github.com:` addresses. Pull requests, commits and issues get an explanation
+- A shared Husky file that cannot be read no longer ends the whole check
 - ZIPs with many small files are read several times faster, most of all on the page
 
 ## 0.1.0 (2026-12-23)
